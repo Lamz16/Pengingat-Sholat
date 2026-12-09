@@ -1,0 +1,88 @@
+<resources>
+    <string name="app_name">Pengingat Sholat</string>
+
+    <!-- Notification Channels -->
+    <string name="channel_alarm_ring_name">Alarm Waktu Sholat (Dering)</string>
+    <string name="channel_alarm_ring_desc">Alarm berdering dengan prioritas tinggi dan melewati mode Jangan Ganggu.</string>
+    <string name="channel_alarm_silent_name">Pengingat Sholat (Senyap)</string>
+    <string name="channel_alarm_silent_desc">Notifikasi visual pengingat waktu sholat tanpa suara alarm.</string>
+
+    <!-- Alarm Notification & Alert Screen -->
+    <string name="alarm_dismiss_button">Matikan Alarm</string>
+    <string name="alarm_title_exact">Waktu Sholat %1$s</string>
+    <string name="alarm_title_before">Pengingat %1$s (%2$d menit lagi)</string>
+    <string name="alarm_subtitle_exact">Telah masuk waktu sholat %1$s (%2$s)</string>
+    <string name="alarm_subtitle_before">%1$d menit menuju waktu sholat %2$s (%3$s)</string>
+    <string name="alarm_ringing_badge">ALARM SHOLAT AKTIF</string>
+    <string name="alarm_bypass_note">Suara diputar melalui saluran Alarm (USAGE_ALARM)</string>
+
+    <!-- Onboarding & Location Picker -->
+    <string name="onboarding_title">Pilih Wilayah Sholat</string>
+    <string name="onboarding_edit_title">Ubah Lokasi Wilayah</string>
+    <string name="onboarding_subtitle">Jadwal resmi Kemenag RI (equran.id) tersimpan lokal agar alarm tetap aktif tanpa internet.</string>
+    <string name="onboarding_step_province">1. Provinsi</string>
+    <string name="onboarding_step_city">2. Kab / Kota</string>
+    <string name="onboarding_search_province_hint">Cari provinsi (mis. Jawa Barat)…</string>
+    <string name="onboarding_search_city_hint">Cari kabupaten atau kota…</string>
+    <string name="onboarding_save_button">Simpan &amp; Sinkronkan Jadwal</string>
+    <string name="onboarding_syncing_button">Menyinkronkan Jadwal…</string>
+    <string name="onboarding_retry_button">Coba Lagi</string>
+    <string name="onboarding_empty_search">Wilayah tidak ditemukan untuk kata kunci tersebut.</string>
+
+    <!-- Home Screen -->
+    <string name="home_next_prayer_badge">SHOLAT BERIKUTNYA</string>
+    <string name="home_all_passed_title">Semua Waktu Hari Ini Selesai</string>
+    <string name="home_all_passed_subtitle">Alarm Subuh esok hari sudah dijadwalkan secara otomatis.</string>
+    <string name="home_section_today_schedule">Jadwal Sholat Hari Ini</string>
+    <string name="home_section_hint">Ketuk waktu sholat untuk atur menit &amp; mode dering</string>
+    <string name="home_permission_warning_title">Izin alarm perlu diaktifkan</string>
+    <string name="home_permission_warning_body">Aktifkan izin notifikasi &amp; alarm presisi agar pengingat tidak tertunda oleh sistem.</string>
+    <string name="home_permission_fix_action">Atur Izin</string>
+    <string name="home_imsak">Imsak</string>
+    <string name="home_terbit">Terbit</string>
+    <string name="home_dhuha">Dhuha</string>
+    <string name="home_empty_schedule_title">Jadwal hari ini belum tersedia</string>
+    <string name="home_empty_schedule_subtitle">Tarik atau tekan tombol sinkronisasi untuk mengunduh jadwal bulan ini.</string>
+    <string name="home_sync_now">Sinkronkan Sekarang</string>
+    <string name="cd_settings">Pengaturan</string>
+    <string name="cd_refresh_schedule">Sinkronkan jadwal sholat</string>
+    <string name="cd_change_location">Ubah lokasi wilayah</string>
+    <string name="cd_navigate_back">Kembali</string>
+    <string name="cd_clear_search">Hapus pencarian</string>
+
+    <!-- Alarm Config Bottom Sheet -->
+    <string name="sheet_config_title">Pengingat %1$s</string>
+    <string name="sheet_enable_label">Aktifkan Pengingat</string>
+    <string name="sheet_offset_section">Waktu Pengingat Sebelum Adzan</string>
+    <string name="sheet_offset_exact">Tepat waktu</string>
+    <string name="sheet_offset_minutes">%1$d mnt</string>
+    <string name="sheet_custom_offset_label">Menit kustom sebelum adzan (0–120)</string>
+    <string name="sheet_reminder_type_section">Tipe Pengingat</string>
+    <string name="sheet_type_ring_title">Dering (Alarm Penuh)</string>
+    <string name="sheet_type_ring_desc">Berbunyi keras via USAGE_ALARM meski HP Senyap/Getar/DND + layar alarm.</string>
+    <string name="sheet_type_silent_title">Senyap (Visual)</string>
+    <string name="sheet_type_silent_desc">Hanya menampilkan notifikasi visual tanpa membunyikan suara alarm.</string>
+    <string name="sheet_save_button">Simpan Pengaturan</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_title">Pengaturan</string>
+    <string name="settings_section_location">Lokasi Wilayah</string>
+    <string name="settings_change_location_button">Ubah Lokasi</string>
+    <string name="settings_section_permissions">Keandalan Alarm (Android 13/14+)</string>
+    <string name="settings_perm_notif_title">Izin Notifikasi</string>
+    <string name="settings_perm_notif_desc">Wajib agar pengingat senyap dan notifikasi alarm dapat ditampilkan.</string>
+    <string name="settings_perm_exact_title">Alarm Presisi (Exact Alarm)</string>
+    <string name="settings_perm_exact_desc">Menjamin alarm tepat waktu tanpa tertunda oleh Doze Mode.</string>
+    <string name="settings_perm_fullscreen_title">Layar Alarm Penuh (Lock Screen)</string>
+    <string name="settings_perm_fullscreen_desc">Menampilkan tombol Matikan Alarm saat layar terkunci.</string>
+    <string name="settings_perm_battery_title">Abaikan Optimasi Baterai</string>
+    <string name="settings_perm_battery_desc">Mencegah sistem manajemen baterai OEM menghentikan alarm di latar belakang.</string>
+    <string name="settings_status_granted">Aktif</string>
+    <string name="settings_status_needed">Atur</string>
+    <string name="settings_section_sync">Sinkronisasi &amp; Jadwal Offline</string>
+    <string name="settings_auto_sync_info">Pembaruan otomatis terjadwal setiap malam pukul 21:05–21:25 WIB/waktu lokal via WorkManager.</string>
+    <string name="settings_last_sync_prefix">Terakhir sinkron: %1$s</string>
+    <string name="settings_last_sync_never">Belum pernah disinkronkan</string>
+    <string name="settings_sync_now_button">Sinkronkan Jadwal</string>
+    <string name="settings_reschedule_button">Jadwalkan Ulang Alarm</string>
+</resources>

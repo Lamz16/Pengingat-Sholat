@@ -1,0 +1,6 @@
+{
+  "name": "Pengingat Sholat",
+  "description": "Aplikasi pengingat jadwal sholat pribadi offline-first dengan alarm presisi dan kustomisasi per waktu sholat.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
