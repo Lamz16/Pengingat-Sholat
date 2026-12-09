@@ -35,6 +35,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
+import androidx.core.net.toUri
+import kotlin.time.Duration.Companion.milliseconds
 
 @AndroidEntryPoint
 class AlarmRingService : Service() {
@@ -138,7 +140,7 @@ class AlarmRingService : Service() {
     }
 
     private fun startAlarmAudio() {
-        val manager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+        val manager = getSystemService(AUDIO_SERVICE) as? AudioManager
         audioManager = manager
 
         val alarmAttributes = AudioAttributes.Builder()
@@ -163,7 +165,7 @@ class AlarmRingService : Service() {
 
             val candidateUris = buildList {
                 savedUriString?.let { raw ->
-                    runCatching { Uri.parse(raw) }.getOrNull()?.let(::add)
+                    runCatching { raw.toUri() }.getOrNull()?.let(::add)
                 }
                 RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)?.let(::add)
                 RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)?.let(::add)
@@ -240,11 +242,11 @@ class AlarmRingService : Service() {
     private fun startAlarmVibration() {
         val vib = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val vibratorManager =
-                getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
+                getSystemService(VIBRATOR_MANAGER_SERVICE) as? VibratorManager
             vibratorManager?.defaultVibrator
         } else {
             @Suppress("DEPRECATION")
-            getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+            getSystemService(VIBRATOR_SERVICE) as? Vibrator
         } ?: return
 
         if (!vib.hasVibrator()) return
@@ -286,7 +288,7 @@ class AlarmRingService : Service() {
     private fun scheduleAutoStop() {
         autoStopJob?.cancel()
         autoStopJob = serviceScope.launch {
-            delay(AUTO_STOP_TIMEOUT_MS)
+            delay(AUTO_STOP_TIMEOUT_MS.milliseconds)
             stopAlarmAndFinish()
         }
     }
@@ -370,8 +372,8 @@ class AlarmRingService : Service() {
         private const val FULLSCREEN_REQUEST_CODE = 9101
         private const val DISMISS_REQUEST_CODE = 9102
 
-        const val ACTION_START_ALARM = "com.example.action.START_PRAYER_ALARM"
-        const val ACTION_STOP_ALARM = "com.example.action.STOP_PRAYER_ALARM"
+        const val ACTION_START_ALARM = "com.lamz.action.START_PRAYER_ALARM"
+        const val ACTION_STOP_ALARM = "com.lamz.action.STOP_PRAYER_ALARM"
 
         fun createStartIntent(
             context: Context,
