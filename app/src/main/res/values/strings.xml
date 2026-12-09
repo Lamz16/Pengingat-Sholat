@@ -85,6 +85,14 @@
     <string name="settings_reschedule_button">Jadwalkan Ulang Alarm</string>
     <string name="settings_location_unset_city">Belum dipilih</string>
     <string name="settings_location_unset_province">Silakan pilih wilayah Anda</string>
+    <string name="settings_section_sound">Suara Alarm</string>
+    <string name="settings_ringtone_title">Nada Dering Alarm</string>
+    <string name="settings_ringtone_default">Default Sistem</string>
+    <string name="settings_ringtone_change_button">Pilih Nada</string>
+    <string name="settings_ringtone_picker_title">Pilih Nada Dering Alarm</string>
+    <string name="settings_ringtone_updated_snackbar">Nada dering alarm diubah ke %1$s.</string>
+    <string name="settings_ringtone_default_snackbar">Nada dering alarm dikembalikan ke Default Sistem.</string>
+    <string name="settings_ringtone_picker_unavailable">Pemilih nada dering tidak tersedia di perangkat ini.</string>
 
     <!-- Home Additional Labels & Feedback -->
     <string name="home_select_location_fallback">Pilih Wilayah</string>

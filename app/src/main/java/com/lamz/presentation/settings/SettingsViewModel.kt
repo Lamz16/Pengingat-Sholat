@@ -3,7 +3,9 @@ package com.lamz.presentation.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.lamz.R
+import com.lamz.domain.model.AlarmRingtonePreference
 import com.lamz.domain.model.fold
+import com.lamz.domain.repository.AlarmSoundRepository
 import com.lamz.domain.repository.LocationRepository
 import com.lamz.domain.repository.PermissionStatusRepository
 import com.lamz.domain.repository.ScheduleSyncScheduler
@@ -30,6 +32,7 @@ import javax.inject.Inject
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val locationRepository: LocationRepository,
+    private val alarmSoundRepository: AlarmSoundRepository,
     private val syncUpcomingSchedulesUseCase: SyncUpcomingSchedulesUseCase,
     private val rescheduleAllUpcomingAlarmsUseCase: RescheduleAllUpcomingAlarmsUseCase,
     private val scheduleSyncScheduler: ScheduleSyncScheduler,
@@ -51,13 +54,15 @@ class SettingsViewModel @Inject constructor(
             combine(
                 locationRepository.observeSavedLocation(),
                 locationRepository.observeLastSyncEpochMillis(),
-            ) { location, lastSyncMillis ->
-                location to lastSyncMillis
-            }.collect { (location, lastSyncMillis) ->
+                alarmSoundRepository.observeRingtonePreference(),
+            ) { location, lastSyncMillis, ringtonePreference ->
+                Triple(location, lastSyncMillis, ringtonePreference)
+            }.collect { (location, lastSyncMillis, ringtonePreference) ->
                 _state.update { current ->
                     current.copy(
                         location = location,
                         lastSyncFormatted = lastSyncMillis?.let(::formatTimestamp),
+                        ringtonePreference = ringtonePreference,
                     )
                 }
             }
@@ -68,6 +73,10 @@ class SettingsViewModel @Inject constructor(
         when (intent) {
             SettingsIntent.RefreshPermissions -> refreshPermissions()
             SettingsIntent.OpenChangeLocation -> emitEffect(SettingsEffect.NavigateToLocationPicker)
+            SettingsIntent.OpenRingtonePicker -> emitEffect(
+                SettingsEffect.LaunchRingtonePicker(_state.value.ringtonePreference.uri),
+            )
+            is SettingsIntent.RingtoneSelected -> saveSelectedRingtone(intent.uri, intent.title)
             SettingsIntent.SyncNow -> syncNow()
             SettingsIntent.RescheduleAlarmsNow -> rescheduleAlarmsNow()
             SettingsIntent.HandleNotificationPermissionClick -> handleNotificationPermissionClick()
@@ -76,6 +85,25 @@ class SettingsViewModel @Inject constructor(
             SettingsIntent.OpenFullScreenIntentSettings -> emitEffect(SettingsEffect.OpenFullScreenIntentSettings)
             SettingsIntent.OpenBatteryOptimizationSettings -> emitEffect(SettingsEffect.OpenBatteryOptimizationSettings)
             SettingsIntent.NavigateBack -> emitEffect(SettingsEffect.NavigateBack)
+        }
+    }
+
+    private fun saveSelectedRingtone(uri: String?, title: String?) {
+        viewModelScope.launch {
+            val cleanUri = uri?.trim()?.takeIf { it.isNotBlank() }
+            val cleanTitle = title?.trim()?.takeIf { it.isNotBlank() }
+            alarmSoundRepository.saveRingtonePreference(
+                AlarmRingtonePreference(uri = cleanUri, title = cleanTitle),
+            )
+            val message = if (cleanUri != null && cleanTitle != null) {
+                UiText.StringResource(
+                    R.string.settings_ringtone_updated_snackbar,
+                    listOf(cleanTitle),
+                )
+            } else {
+                UiText.StringResource(R.string.settings_ringtone_default_snackbar)
+            }
+            _effect.send(SettingsEffect.ShowSnackbar(message))
         }
     }
 

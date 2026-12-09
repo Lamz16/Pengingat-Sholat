@@ -1,6 +1,7 @@
 package com.lamz.presentation.settings
 
 import androidx.compose.runtime.Immutable
+import com.lamz.domain.model.AlarmRingtonePreference
 import com.lamz.domain.model.PermissionSnapshot
 import com.lamz.domain.model.UserLocation
 import com.lamz.presentation.common.UiText
@@ -9,6 +10,7 @@ import com.lamz.presentation.common.UiText
 data class SettingsUiState(
     val location: UserLocation? = null,
     val lastSyncFormatted: String? = null,
+    val ringtonePreference: AlarmRingtonePreference = AlarmRingtonePreference(),
     val permissionSnapshot: PermissionSnapshot = PermissionSnapshot(
         notificationsGranted = true,
         exactAlarmGranted = true,
@@ -22,6 +24,11 @@ data class SettingsUiState(
 sealed interface SettingsIntent {
     data object RefreshPermissions : SettingsIntent
     data object OpenChangeLocation : SettingsIntent
+    data object OpenRingtonePicker : SettingsIntent
+    data class RingtoneSelected(
+        val uri: String?,
+        val title: String?,
+    ) : SettingsIntent
     data object SyncNow : SettingsIntent
     data object RescheduleAlarmsNow : SettingsIntent
     data object HandleNotificationPermissionClick : SettingsIntent
@@ -35,6 +42,7 @@ sealed interface SettingsIntent {
 sealed interface SettingsEffect {
     data object NavigateBack : SettingsEffect
     data object NavigateToLocationPicker : SettingsEffect
+    data class LaunchRingtonePicker(val currentUri: String?) : SettingsEffect
     data object RequestPostNotificationsPermission : SettingsEffect
     data object OpenAppNotificationSettings : SettingsEffect
     data object OpenExactAlarmSettings : SettingsEffect

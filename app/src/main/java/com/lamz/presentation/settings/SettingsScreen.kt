@@ -2,9 +2,11 @@ package com.lamz.presentation.settings
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -36,6 +38,7 @@ import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.ScheduleSend
 import androidx.compose.material.icons.filled.Sync
@@ -87,6 +90,27 @@ fun SettingsRouteScreen(
         viewModel.onIntent(SettingsIntent.NotificationPermissionResult(granted))
     }
 
+    val ringtonePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val pickedUri = extractPickedRingtoneUri(result.data)
+            val title = pickedUri?.let { uri ->
+                try {
+                    RingtoneManager.getRingtone(context, uri)?.getTitle(context)
+                } catch (_: Exception) {
+                    null
+                }
+            }
+            viewModel.onIntent(
+                SettingsIntent.RingtoneSelected(
+                    uri = pickedUri?.toString(),
+                    title = title,
+                ),
+            )
+        }
+    }
+
     LifecycleResumeEffect(Unit) {
         viewModel.onIntent(SettingsIntent.RefreshPermissions)
         onPauseOrDispose {}
@@ -97,6 +121,19 @@ fun SettingsRouteScreen(
             when (effect) {
                 SettingsEffect.NavigateBack -> onNavigateBack()
                 SettingsEffect.NavigateToLocationPicker -> onNavigateToLocationPicker()
+                is SettingsEffect.LaunchRingtonePicker -> {
+                    val pickerIntent = createAlarmRingtonePickerIntent(
+                        context = context,
+                        currentUri = effect.currentUri,
+                    )
+                    try {
+                        ringtonePickerLauncher.launch(pickerIntent)
+                    } catch (_: ActivityNotFoundException) {
+                        snackbarHostState.showSnackbar(
+                            context.getString(R.string.settings_ringtone_picker_unavailable),
+                        )
+                    }
+                }
                 SettingsEffect.RequestPostNotificationsPermission -> {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                         notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -230,6 +267,48 @@ fun SettingsScreen(
                                 modifier = Modifier.testTag("change_location_button"),
                             ) {
                                 Text(text = stringResource(R.string.settings_change_location_button))
+                            }
+                        }
+                    }
+                }
+
+                item(key = "sound_section", contentType = "settings_section") {
+                    SettingsSectionCard(
+                        title = stringResource(R.string.settings_section_sound),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onIntent(SettingsIntent.OpenRingtonePicker) }
+                                .padding(16.dp)
+                                .testTag("ringtone_picker_row"),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.MusicNote,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(26.dp),
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.settings_ringtone_title),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Text(
+                                    text = state.ringtonePreference.title
+                                        ?: stringResource(R.string.settings_ringtone_default),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = { onIntent(SettingsIntent.OpenRingtonePicker) },
+                                modifier = Modifier.testTag("change_ringtone_button"),
+                            ) {
+                                Text(text = stringResource(R.string.settings_ringtone_change_button))
                             }
                         }
                     }
@@ -548,3 +627,39 @@ private fun createAppDetailsSettingsIntent(context: Context): Intent =
         data = Uri.parse("package:${context.packageName}")
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
+
+private fun createAlarmRingtonePickerIntent(
+    context: Context,
+    currentUri: String?,
+): Intent {
+    val defaultAlarmUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+    val existingUri = currentUri?.let { raw ->
+        try {
+            Uri.parse(raw)
+        } catch (_: Exception) {
+            null
+        }
+    } ?: defaultAlarmUri
+
+    return Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+        putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+        putExtra(
+            RingtoneManager.EXTRA_RINGTONE_TITLE,
+            context.getString(R.string.settings_ringtone_picker_title),
+        )
+        putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+        putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+        putExtra(RingtoneManager.EXTRA_RINGTONE_DEFAULT_URI, defaultAlarmUri)
+        putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, existingUri)
+    }
+}
+
+private fun extractPickedRingtoneUri(data: Intent?): Uri? {
+    if (data == null) return null
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java)
+    } else {
+        @Suppress("DEPRECATION")
+        data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+    }
+}

@@ -16,7 +16,9 @@ plugins {
 android {
   namespace = "com.lamz"
   compileSdk {
-    version = release(37)
+    version = release(37) {
+      minorApiLevel = 2
+    }
   }
 
   defaultConfig {
@@ -234,4 +236,10 @@ dependencies {
   "ksp"(libs.androidx.room.compiler)
   "ksp"(libs.hilt.compiler)
   "ksp"(libs.androidx.hilt.compiler)
+  "ksp"(libs.kotlin.metadata.jvm)
+  annotationProcessor(libs.kotlin.metadata.jvm)
+}
+
+configurations.configureEach {
+  resolutionStrategy.force("org.jetbrains.kotlin:kotlin-metadata-jvm:${libs.versions.kotlin.get()}")
 }

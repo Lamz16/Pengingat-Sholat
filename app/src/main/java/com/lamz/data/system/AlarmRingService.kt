@@ -10,6 +10,7 @@ import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
@@ -19,8 +20,12 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import android.util.Log
 import androidx.core.app.ServiceCompat
+import com.lamz.di.IoDispatcher
+import com.lamz.domain.repository.AlarmSoundRepository
 import com.lamz.presentation.alarm_alert.AlarmAlertActivity
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -28,6 +33,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -42,6 +48,13 @@ class AlarmRingService : Service() {
     @Inject
     lateinit var powerManager: PowerManager
 
+    @Inject
+    lateinit var alarmSoundRepository: AlarmSoundRepository
+
+    @Inject
+    @IoDispatcher
+    lateinit var ioDispatcher: CoroutineDispatcher
+
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private var mediaPlayer: MediaPlayer? = null
@@ -50,6 +63,7 @@ class AlarmRingService : Service() {
     private var vibrator: Vibrator? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var autoStopJob: Job? = null
+    private var audioStartJob: Job? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -134,17 +148,49 @@ class AlarmRingService : Service() {
 
         requestAlarmAudioFocus(manager, alarmAttributes)
 
-        val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
-            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+        audioStartJob?.cancel()
+        audioStartJob = serviceScope.launch {
+            val savedUriString = try {
+                withContext(ioDispatcher) {
+                    alarmSoundRepository.getRingtonePreference().uri
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to read saved ringtone preference; using system default.", e)
+                null
+            }
 
-        if (soundUri == null) {
-            Log.w(TAG, "No alarm ringtone URI available on device.")
-            return
+            val candidateUris = buildList {
+                savedUriString?.let { raw ->
+                    runCatching { Uri.parse(raw) }.getOrNull()?.let(::add)
+                }
+                RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)?.let(::add)
+                RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)?.let(::add)
+                RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)?.let(::add)
+            }.distinct()
+
+            if (candidateUris.isEmpty()) {
+                Log.w(TAG, "No alarm ringtone URI available on device.")
+                return@launch
+            }
+
+            for (uri in candidateUris) {
+                if (tryStartMediaPlayer(uri, alarmAttributes)) {
+                    return@launch
+                }
+            }
+            Log.e(TAG, "Unable to play any alarm ringtone URI.")
         }
+    }
 
-        try {
-            mediaPlayer = MediaPlayer().apply {
+    private fun tryStartMediaPlayer(
+        soundUri: Uri,
+        alarmAttributes: AudioAttributes,
+    ): Boolean {
+        val player = MediaPlayer()
+        return try {
+            player.apply {
                 setAudioAttributes(alarmAttributes)
                 setDataSource(applicationContext, soundUri)
                 isLooping = true
@@ -155,8 +201,16 @@ class AlarmRingService : Service() {
                 prepare()
                 start()
             }
+            mediaPlayer = player
+            true
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to start MediaPlayer with USAGE_ALARM", e)
+            Log.e(TAG, "Failed to start MediaPlayer with USAGE_ALARM for uri=$soundUri", e)
+            try {
+                player.release()
+            } catch (_: Exception) {
+                // Ignore cleanup failure on already broken MediaPlayer
+            }
+            false
         }
     }
 
@@ -238,6 +292,8 @@ class AlarmRingService : Service() {
     }
 
     private fun stopAlarmAndFinish() {
+        audioStartJob?.cancel()
+        audioStartJob = null
         autoStopJob?.cancel()
         autoStopJob = null
         releasePlaybackResources()
@@ -298,6 +354,7 @@ class AlarmRingService : Service() {
     }
 
     override fun onDestroy() {
+        audioStartJob?.cancel()
         autoStopJob?.cancel()
         releasePlaybackResources()
         releaseWakeLock()

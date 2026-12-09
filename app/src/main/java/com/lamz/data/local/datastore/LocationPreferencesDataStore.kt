@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.lamz.domain.model.AlarmRingtonePreference
 import com.lamz.domain.model.UserLocation
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -76,10 +77,39 @@ class LocationPreferencesDataStore @Inject constructor(
         }
     }
 
+    fun observeAlarmRingtonePreference(): Flow<AlarmRingtonePreference> = safePreferences.map { prefs ->
+        AlarmRingtonePreference(
+            uri = prefs[KEY_ALARM_RINGTONE_URI]?.takeIf { it.isNotBlank() },
+            title = prefs[KEY_ALARM_RINGTONE_TITLE]?.takeIf { it.isNotBlank() },
+        )
+    }
+
+    suspend fun getAlarmRingtonePreference(): AlarmRingtonePreference =
+        observeAlarmRingtonePreference().first()
+
+    suspend fun saveAlarmRingtonePreference(preference: AlarmRingtonePreference) {
+        dataStore.edit { prefs ->
+            val cleanUri = preference.uri?.trim()?.takeIf { it.isNotBlank() }
+            val cleanTitle = preference.title?.trim()?.takeIf { it.isNotBlank() }
+            if (cleanUri != null) {
+                prefs[KEY_ALARM_RINGTONE_URI] = cleanUri
+            } else {
+                prefs.remove(KEY_ALARM_RINGTONE_URI)
+            }
+            if (cleanTitle != null) {
+                prefs[KEY_ALARM_RINGTONE_TITLE] = cleanTitle
+            } else {
+                prefs.remove(KEY_ALARM_RINGTONE_TITLE)
+            }
+        }
+    }
+
     private companion object {
         val KEY_PROVINCE = stringPreferencesKey("selected_province")
         val KEY_CITY = stringPreferencesKey("selected_city")
         val KEY_ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
         val KEY_LAST_SYNC_EPOCH_MILLIS = longPreferencesKey("last_sync_epoch_millis")
+        val KEY_ALARM_RINGTONE_URI = stringPreferencesKey("alarm_ringtone_uri")
+        val KEY_ALARM_RINGTONE_TITLE = stringPreferencesKey("alarm_ringtone_title")
     }
 }

@@ -1,7 +1,9 @@
 package com.lamz.di
 
+import com.lamz.data.repository.AlarmSoundRepositoryImpl
 import com.lamz.data.repository.LocationRepositoryImpl
 import com.lamz.data.repository.PrayerRepositoryImpl
+import com.lamz.domain.repository.AlarmSoundRepository
 import com.lamz.domain.repository.LocationRepository
 import com.lamz.domain.repository.PrayerRepository
 import dagger.Binds
@@ -25,4 +27,10 @@ abstract class RepositoryModule {
     abstract fun bindPrayerRepository(
         impl: PrayerRepositoryImpl,
     ): PrayerRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindAlarmSoundRepository(
+        impl: AlarmSoundRepositoryImpl,
+    ): AlarmSoundRepository
 }
