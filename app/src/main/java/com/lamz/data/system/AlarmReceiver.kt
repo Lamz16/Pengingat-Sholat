@@ -5,12 +5,13 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import androidx.core.content.ContextCompat
+import com.lamz.BuildConfig
+import com.lamz.di.ApplicationScope
 import com.lamz.domain.model.ReminderType
 import com.lamz.domain.usecase.RescheduleAllUpcomingAlarmsUseCase
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -23,6 +24,10 @@ class AlarmReceiver : BroadcastReceiver() {
     @Inject
     lateinit var rescheduleAllUpcomingAlarmsUseCase: RescheduleAllUpcomingAlarmsUseCase
 
+    @Inject
+    @ApplicationScope
+    lateinit var applicationScope: CoroutineScope
+
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != ACTION_PRAYER_ALARM_TRIGGER) return
 
@@ -32,7 +37,9 @@ class AlarmReceiver : BroadcastReceiver() {
             return
         }
 
-        Log.d(TAG, "Alarm triggered for ${payload.prayerName} (${payload.reminderType})")
+        if (BuildConfig.DEBUG) {
+            Log.d(TAG, "Alarm triggered for ${payload.prayerName} (${payload.reminderType})")
+        }
 
         when (payload.reminderType) {
             ReminderType.RING -> {
@@ -46,9 +53,11 @@ class AlarmReceiver : BroadcastReceiver() {
         }
 
         val pendingResult = goAsync()
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+        applicationScope.launch {
             try {
                 rescheduleAllUpcomingAlarmsUseCase()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to reschedule upcoming alarms after trigger", e)
             } finally {

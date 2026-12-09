@@ -56,6 +56,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -76,6 +77,7 @@ fun OnboardingRouteScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
 
     BackHandler(enabled = state.step == OnboardingStep.SELECT_CITY || state.isEditingLocation) {
         viewModel.onIntent(OnboardingIntent.NavigateBack)
@@ -87,7 +89,9 @@ fun OnboardingRouteScreen(
                 OnboardingEffect.NavigateToHome -> onNavigateToHome()
                 is OnboardingEffect.NavigateBackWithSuccess -> onNavigateBack()
                 OnboardingEffect.NavigateBackCancelled -> onNavigateBack()
-                is OnboardingEffect.ShowSnackbar -> snackbarHostState.showSnackbar(effect.message)
+                is OnboardingEffect.ShowSnackbar -> {
+                    snackbarHostState.showSnackbar(effect.message.asString(context))
+                }
             }
         }
     }
@@ -251,7 +255,7 @@ fun OnboardingScreen(
                             (state.step == OnboardingStep.SELECT_CITY && state.cities.isEmpty())
                         ) -> {
                         ErrorStateCard(
-                            message = state.errorMessage,
+                            message = state.errorMessage.asString(),
                             onRetry = { onIntent(OnboardingIntent.RetryCurrentStep) },
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -277,6 +281,7 @@ fun OnboardingScreen(
                                 items(
                                     items = state.filteredProvinces,
                                     key = { it.name },
+                                    contentType = { "province_item" },
                                 ) { province ->
                                     SelectableLocationRow(
                                         title = province.name,
@@ -311,6 +316,7 @@ fun OnboardingScreen(
                                 items(
                                     items = state.filteredCities,
                                     key = { it.name },
+                                    contentType = { "city_item" },
                                 ) { city ->
                                     SelectableLocationRow(
                                         title = city.name,

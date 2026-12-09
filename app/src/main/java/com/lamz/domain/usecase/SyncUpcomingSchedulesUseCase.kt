@@ -1,5 +1,7 @@
 package com.lamz.domain.usecase
 
+import com.lamz.domain.model.AppError
+import com.lamz.domain.model.AppResult
 import com.lamz.domain.repository.LocationRepository
 import com.lamz.domain.repository.PrayerRepository
 import java.time.YearMonth
@@ -13,9 +15,9 @@ class SyncUpcomingSchedulesUseCase @Inject constructor(
 ) {
     suspend operator fun invoke(
         now: ZonedDateTime = ZonedDateTime.now(),
-    ): Result<RescheduleResult> {
+    ): AppResult<RescheduleResult, AppError> {
         val location = locationRepository.getSavedLocation()
-            ?: return Result.failure(IllegalStateException("Lokasi belum dikonfigurasi."))
+            ?: return AppResult.Error(AppError.LocationNotConfigured)
 
         val today = now.toLocalDate()
         val currentMonthResult = prayerRepository.syncMonthlySchedule(
@@ -41,20 +43,14 @@ class SyncUpcomingSchedulesUseCase @Inject constructor(
 
         val rescheduleResult = rescheduleAllUpcomingAlarmsUseCase(now)
 
-        if (currentMonthResult.isFailure) {
-            return Result.failure(
-                currentMonthResult.exceptionOrNull()
-                    ?: IllegalStateException("Gagal memperbarui jadwal bulan ini."),
-            )
+        if (currentMonthResult is AppResult.Error) {
+            return currentMonthResult
         }
-        if (nextMonthResult != null && nextMonthResult.isFailure) {
-            return Result.failure(
-                nextMonthResult.exceptionOrNull()
-                    ?: IllegalStateException("Gagal memperbarui jadwal bulan berikutnya."),
-            )
+        if (nextMonthResult is AppResult.Error) {
+            return nextMonthResult
         }
 
-        return Result.success(rescheduleResult)
+        return AppResult.Success(rescheduleResult)
     }
 
     companion object {

@@ -1,14 +1,16 @@
 package com.lamz.presentation.settings
 
-import android.os.Build
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.lamz.data.local.datastore.LocationPreferencesDataStore
-import com.lamz.data.system.SystemPermissionHelper
+import com.lamz.R
+import com.lamz.domain.model.fold
 import com.lamz.domain.repository.LocationRepository
+import com.lamz.domain.repository.PermissionStatusRepository
 import com.lamz.domain.repository.ScheduleSyncScheduler
 import com.lamz.domain.usecase.RescheduleAllUpcomingAlarmsUseCase
 import com.lamz.domain.usecase.SyncUpcomingSchedulesUseCase
+import com.lamz.presentation.common.UiText
+import com.lamz.presentation.common.toUiText
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -28,16 +30,15 @@ import javax.inject.Inject
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val locationRepository: LocationRepository,
-    private val preferencesDataStore: LocationPreferencesDataStore,
     private val syncUpcomingSchedulesUseCase: SyncUpcomingSchedulesUseCase,
     private val rescheduleAllUpcomingAlarmsUseCase: RescheduleAllUpcomingAlarmsUseCase,
     private val scheduleSyncScheduler: ScheduleSyncScheduler,
-    private val permissionHelper: SystemPermissionHelper,
+    private val permissionStatusRepository: PermissionStatusRepository,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(
         SettingsUiState(
-            permissionSnapshot = permissionHelper.getPermissionSnapshot(),
+            permissionSnapshot = permissionStatusRepository.getPermissionSnapshot(),
         ),
     )
     val state: StateFlow<SettingsUiState> = _state.asStateFlow()
@@ -49,7 +50,7 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             combine(
                 locationRepository.observeSavedLocation(),
-                preferencesDataStore.observeLastSyncEpochMillis(),
+                locationRepository.observeLastSyncEpochMillis(),
             ) { location, lastSyncMillis ->
                 location to lastSyncMillis
             }.collect { (location, lastSyncMillis) ->
@@ -71,52 +72,34 @@ class SettingsViewModel @Inject constructor(
             SettingsIntent.RescheduleAlarmsNow -> rescheduleAlarmsNow()
             SettingsIntent.HandleNotificationPermissionClick -> handleNotificationPermissionClick()
             is SettingsIntent.NotificationPermissionResult -> handleNotificationPermissionResult(intent.granted)
-            SettingsIntent.OpenExactAlarmSettings -> emitEffect(
-                SettingsEffect.LaunchSettingsIntent(
-                    primaryIntent = permissionHelper.createExactAlarmSettingsIntent(),
-                ),
-            )
-            SettingsIntent.OpenFullScreenIntentSettings -> emitEffect(
-                SettingsEffect.LaunchSettingsIntent(
-                    primaryIntent = permissionHelper.createFullScreenIntentSettingsIntent(),
-                    fallbackIntent = permissionHelper.createAppNotificationSettingsIntent(),
-                ),
-            )
-            SettingsIntent.OpenBatteryOptimizationSettings -> emitEffect(
-                SettingsEffect.LaunchSettingsIntent(
-                    primaryIntent = permissionHelper.createIgnoreBatteryOptimizationIntent(),
-                    fallbackIntent = permissionHelper.createBatteryOptimizationListIntent(),
-                ),
-            )
+            SettingsIntent.OpenExactAlarmSettings -> emitEffect(SettingsEffect.OpenExactAlarmSettings)
+            SettingsIntent.OpenFullScreenIntentSettings -> emitEffect(SettingsEffect.OpenFullScreenIntentSettings)
+            SettingsIntent.OpenBatteryOptimizationSettings -> emitEffect(SettingsEffect.OpenBatteryOptimizationSettings)
             SettingsIntent.NavigateBack -> emitEffect(SettingsEffect.NavigateBack)
         }
     }
 
     private fun refreshPermissions() {
         _state.update {
-            it.copy(permissionSnapshot = permissionHelper.getPermissionSnapshot())
+            it.copy(permissionSnapshot = permissionStatusRepository.getPermissionSnapshot())
         }
     }
 
     private fun handleNotificationPermissionClick() {
-        val granted = permissionHelper.hasNotificationPermission()
-        if (!granted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        val granted = permissionStatusRepository.hasNotificationPermission()
+        if (!granted) {
             emitEffect(SettingsEffect.RequestPostNotificationsPermission)
         } else {
-            emitEffect(
-                SettingsEffect.LaunchSettingsIntent(
-                    primaryIntent = permissionHelper.createAppNotificationSettingsIntent(),
-                ),
-            )
+            emitEffect(SettingsEffect.OpenAppNotificationSettings)
         }
     }
 
     private fun handleNotificationPermissionResult(granted: Boolean) {
         refreshPermissions()
         val message = if (granted) {
-            "Izin notifikasi berhasil diaktifkan."
+            UiText.StringResource(R.string.settings_notif_perm_granted_snackbar)
         } else {
-            "Izin notifikasi belum diberikan. Anda dapat mengaktifkannya melalui Pengaturan Sistem."
+            UiText.StringResource(R.string.settings_notif_perm_denied_snackbar)
         }
         emitEffect(SettingsEffect.ShowSnackbar(message))
     }
@@ -131,22 +114,21 @@ class SettingsViewModel @Inject constructor(
                     _state.update {
                         it.copy(
                             isSyncing = false,
-                            permissionSnapshot = permissionHelper.getPermissionSnapshot(),
+                            permissionSnapshot = permissionStatusRepository.getPermissionSnapshot(),
                         )
                     }
                     _effect.send(
                         SettingsEffect.ShowSnackbar(
-                            "Sinkronisasi berhasil. ${result.scheduledAlarms.size} alarm terjadwal.",
+                            UiText.StringResource(
+                                R.string.settings_sync_success_snackbar,
+                                listOf(result.scheduledAlarms.size),
+                            ),
                         ),
                     )
                 },
                 onFailure = { error ->
                     _state.update { it.copy(isSyncing = false) }
-                    _effect.send(
-                        SettingsEffect.ShowSnackbar(
-                            error.localizedMessage ?: "Gagal menyinkronkan jadwal dari server.",
-                        ),
-                    )
+                    _effect.send(SettingsEffect.ShowSnackbar(error.toUiText()))
                 },
             )
         }
@@ -161,13 +143,16 @@ class SettingsViewModel @Inject constructor(
             _state.update {
                 it.copy(
                     isRescheduling = false,
-                    permissionSnapshot = permissionHelper.getPermissionSnapshot(),
+                    permissionSnapshot = permissionStatusRepository.getPermissionSnapshot(),
                 )
             }
             val message = if (result.exactAlarmPermissionGranted) {
-                "${result.scheduledAlarms.size} alarm sholat berhasil dijadwalkan ulang."
+                UiText.StringResource(
+                    R.string.settings_reschedule_success_snackbar,
+                    listOf(result.scheduledAlarms.size),
+                )
             } else {
-                "Izin Alarm Presisi belum aktif. Aktifkan izin di atas lalu coba lagi."
+                UiText.StringResource(R.string.settings_reschedule_perm_missing_snackbar)
             }
             _effect.send(SettingsEffect.ShowSnackbar(message))
         }
@@ -177,14 +162,14 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { _effect.send(effect) }
     }
 
-    private fun formatTimestamp(epochMillis: Long): String {
-        val formatter = DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", INDONESIAN_LOCALE)
-        return Instant.ofEpochMilli(epochMillis)
+    private fun formatTimestamp(epochMillis: Long): String =
+        Instant.ofEpochMilli(epochMillis)
             .atZone(ZoneId.systemDefault())
-            .format(formatter)
-    }
+            .format(TIMESTAMP_FORMATTER)
 
     companion object {
         private val INDONESIAN_LOCALE: Locale = Locale.forLanguageTag("id-ID")
+        private val TIMESTAMP_FORMATTER: DateTimeFormatter =
+            DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", INDONESIAN_LOCALE)
     }
 }

@@ -6,8 +6,10 @@ import android.content.Context
 import android.os.PowerManager
 import androidx.work.WorkManager
 import com.lamz.data.system.AlarmManagerSchedulerImpl
+import com.lamz.data.system.SystemPermissionHelper
 import com.lamz.data.system.WorkManagerSyncSchedulerImpl
 import com.lamz.domain.repository.AlarmScheduler
+import com.lamz.domain.repository.PermissionStatusRepository
 import com.lamz.domain.repository.ScheduleSyncScheduler
 import dagger.Binds
 import dagger.Module
@@ -32,6 +34,12 @@ abstract class SystemBindingsModule {
     abstract fun bindScheduleSyncScheduler(
         impl: WorkManagerSyncSchedulerImpl,
     ): ScheduleSyncScheduler
+
+    @Binds
+    @Singleton
+    abstract fun bindPermissionStatusRepository(
+        impl: SystemPermissionHelper,
+    ): PermissionStatusRepository
 }
 
 @Module

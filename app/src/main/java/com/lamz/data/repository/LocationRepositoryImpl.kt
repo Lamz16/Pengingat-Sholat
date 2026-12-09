@@ -3,11 +3,13 @@ package com.lamz.data.repository
 import com.lamz.data.local.datastore.LocationPreferencesDataStore
 import com.lamz.data.remote.EquranApi
 import com.lamz.data.remote.mapper.RemotePrayerMapper
+import com.lamz.data.remote.safeApiCall
+import com.lamz.domain.model.AppError
+import com.lamz.domain.model.AppResult
 import com.lamz.domain.model.City
 import com.lamz.domain.model.Province
 import com.lamz.domain.model.UserLocation
 import com.lamz.domain.repository.LocationRepository
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -24,59 +26,47 @@ class LocationRepositoryImpl @Inject constructor(
     private var cachedProvinces: List<Province>? = null
     private val cachedCitiesByProvince = mutableMapOf<String, List<City>>()
 
-    override suspend fun getProvinces(): Result<List<Province>> {
+    override suspend fun getProvinces(): AppResult<List<Province>, AppError> {
         cacheMutex.withLock {
-            cachedProvinces?.let { return Result.success(it) }
+            cachedProvinces?.let { return AppResult.Success(it) }
         }
 
-        return try {
-            val response = equranApi.getProvinces()
-            val rawData = response.data
-            if (response.code != 200 || rawData.isNullOrEmpty()) {
-                return Result.failure(
-                    IllegalStateException(
-                        response.message.ifBlank { "Gagal memuat daftar provinsi dari server." },
-                    ),
-                )
+        return when (val apiResult = safeApiCall { equranApi.getProvinces() }) {
+            is AppResult.Error -> apiResult
+            is AppResult.Success -> {
+                val response = apiResult.data
+                val rawData = response.data
+                if (response.code != 200 || rawData.isNullOrEmpty()) {
+                    return AppResult.Error(AppError.Network.EmptyResponse)
+                }
+                val mapped = RemotePrayerMapper.mapProvinces(rawData)
+                cacheMutex.withLock { cachedProvinces = mapped }
+                AppResult.Success(mapped)
             }
-            val mapped = RemotePrayerMapper.mapProvinces(rawData)
-            cacheMutex.withLock { cachedProvinces = mapped }
-            Result.success(mapped)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Result.failure(e)
         }
     }
 
-    override suspend fun getCities(provinceName: String): Result<List<City>> {
+    override suspend fun getCities(provinceName: String): AppResult<List<City>, AppError> {
         val cleanProvince = provinceName.trim()
         cacheMutex.withLock {
-            cachedCitiesByProvince[cleanProvince]?.let { return Result.success(it) }
+            cachedCitiesByProvince[cleanProvince]?.let { return AppResult.Success(it) }
         }
 
-        return try {
-            val response = equranApi.getCities(province = cleanProvince)
-            val rawData = response.data
-            if (response.code != 200 || rawData.isNullOrEmpty()) {
-                return Result.failure(
-                    IllegalStateException(
-                        response.message.ifBlank {
-                            "Gagal memuat daftar kabupaten/kota untuk $cleanProvince."
-                        },
-                    ),
+        return when (val apiResult = safeApiCall { equranApi.getCities(province = cleanProvince) }) {
+            is AppResult.Error -> apiResult
+            is AppResult.Success -> {
+                val response = apiResult.data
+                val rawData = response.data
+                if (response.code != 200 || rawData.isNullOrEmpty()) {
+                    return AppResult.Error(AppError.Network.EmptyResponse)
+                }
+                val mapped = RemotePrayerMapper.mapCities(
+                    provinceName = cleanProvince,
+                    rawList = rawData,
                 )
+                cacheMutex.withLock { cachedCitiesByProvince[cleanProvince] = mapped }
+                AppResult.Success(mapped)
             }
-            val mapped = RemotePrayerMapper.mapCities(
-                provinceName = cleanProvince,
-                rawList = rawData,
-            )
-            cacheMutex.withLock { cachedCitiesByProvince[cleanProvince] = mapped }
-            Result.success(mapped)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Result.failure(e)
         }
     }
 
@@ -88,6 +78,9 @@ class LocationRepositoryImpl @Inject constructor(
 
     override fun observeOnboardingCompleted(): Flow<Boolean> =
         preferencesDataStore.observeOnboardingCompleted()
+
+    override fun observeLastSyncEpochMillis(): Flow<Long?> =
+        preferencesDataStore.observeLastSyncEpochMillis()
 
     override suspend fun saveLocation(location: UserLocation) {
         preferencesDataStore.saveLocation(location)

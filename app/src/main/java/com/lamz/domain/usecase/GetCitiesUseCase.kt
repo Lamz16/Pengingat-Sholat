@@ -1,6 +1,9 @@
 package com.lamz.domain.usecase
 
+import com.lamz.domain.model.AppError
+import com.lamz.domain.model.AppResult
 import com.lamz.domain.model.City
+import com.lamz.domain.model.map
 import com.lamz.domain.repository.LocationRepository
 import javax.inject.Inject
 
@@ -10,10 +13,10 @@ class GetCitiesUseCase @Inject constructor(
     suspend operator fun invoke(
         provinceName: String,
         query: String = "",
-    ): Result<List<City>> {
+    ): AppResult<List<City>, AppError> {
         val cleanProvince = provinceName.trim()
         if (cleanProvince.isBlank()) {
-            return Result.failure(IllegalArgumentException("Nama provinsi tidak boleh kosong."))
+            return AppResult.Error(AppError.Validation.EmptyProvince)
         }
         val normalizedQuery = query.trim()
         return locationRepository.getCities(cleanProvince).map { cities ->

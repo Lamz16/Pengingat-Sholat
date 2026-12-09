@@ -1,13 +1,16 @@
 package com.lamz.presentation.onboarding
 
+import androidx.compose.runtime.Immutable
 import com.lamz.domain.model.City
 import com.lamz.domain.model.Province
+import com.lamz.presentation.common.UiText
 
 enum class OnboardingStep {
     SELECT_PROVINCE,
     SELECT_CITY,
 }
 
+@Immutable
 data class OnboardingUiState(
     val isEditingLocation: Boolean = false,
     val step: OnboardingStep = OnboardingStep.SELECT_PROVINCE,
@@ -21,7 +24,7 @@ data class OnboardingUiState(
     val isLoadingProvinces: Boolean = false,
     val isLoadingCities: Boolean = false,
     val isSavingAndSyncing: Boolean = false,
-    val errorMessage: String? = null,
+    val errorMessage: UiText? = null,
 ) {
     val canSave: Boolean
         get() = selectedProvince != null && selectedCity != null && !isSavingAndSyncing
@@ -40,7 +43,7 @@ sealed interface OnboardingIntent {
 
 sealed interface OnboardingEffect {
     data object NavigateToHome : OnboardingEffect
-    data class NavigateBackWithSuccess(val message: String) : OnboardingEffect
+    data class NavigateBackWithSuccess(val message: UiText) : OnboardingEffect
     data object NavigateBackCancelled : OnboardingEffect
-    data class ShowSnackbar(val message: String) : OnboardingEffect
+    data class ShowSnackbar(val message: UiText) : OnboardingEffect
 }

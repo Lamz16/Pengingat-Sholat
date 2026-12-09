@@ -1,5 +1,7 @@
 package com.lamz.domain.repository
 
+import com.lamz.domain.model.AppError
+import com.lamz.domain.model.AppResult
 import com.lamz.domain.model.DailyPrayerSchedule
 import com.lamz.domain.model.PrayerAlarmConfig
 import com.lamz.domain.model.PrayerName
@@ -21,7 +23,7 @@ interface PrayerRepository {
         city: String,
         month: Int,
         year: Int,
-    ): Result<List<DailyPrayerSchedule>>
+    ): AppResult<List<DailyPrayerSchedule>, AppError>
 
     suspend fun deleteSchedulesOutsideLocation(
         province: String,

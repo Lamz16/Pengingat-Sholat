@@ -1,5 +1,7 @@
 package com.lamz.domain.usecase
 
+import com.lamz.domain.model.AppError
+import com.lamz.domain.model.AppResult
 import com.lamz.domain.model.UserLocation
 import com.lamz.domain.repository.LocationRepository
 import com.lamz.domain.repository.PrayerRepository
@@ -18,13 +20,11 @@ class SaveLocationAndSyncUseCase @Inject constructor(
         province: String,
         city: String,
         now: ZonedDateTime = ZonedDateTime.now(),
-    ): Result<RescheduleResult> {
+    ): AppResult<RescheduleResult, AppError> {
         val cleanProvince = province.trim()
         val cleanCity = city.trim()
         if (cleanProvince.isBlank() || cleanCity.isBlank()) {
-            return Result.failure(
-                IllegalArgumentException("Provinsi dan Kabupaten/Kota harus dipilih."),
-            )
+            return AppResult.Error(AppError.Validation.EmptyLocation)
         }
 
         val today = now.toLocalDate()
@@ -35,11 +35,8 @@ class SaveLocationAndSyncUseCase @Inject constructor(
             year = today.year,
         )
 
-        if (currentMonthResult.isFailure) {
-            return Result.failure(
-                currentMonthResult.exceptionOrNull()
-                    ?: IllegalStateException("Gagal menyinkronkan jadwal sholat bulan ini."),
-            )
+        if (currentMonthResult is AppResult.Error) {
+            return currentMonthResult
         }
 
         prayerRepository.deleteSchedulesOutsideLocation(
@@ -67,7 +64,7 @@ class SaveLocationAndSyncUseCase @Inject constructor(
         val rescheduleResult = rescheduleAllUpcomingAlarmsUseCase(now)
         scheduleSyncScheduler.scheduleDailyNightSync()
 
-        return Result.success(rescheduleResult)
+        return AppResult.Success(rescheduleResult)
     }
 
     companion object {

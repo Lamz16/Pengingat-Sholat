@@ -1,13 +1,15 @@
 package com.lamz.presentation.settings
 
-import android.content.Intent
-import com.lamz.data.system.SystemPermissionSnapshot
+import androidx.compose.runtime.Immutable
+import com.lamz.domain.model.PermissionSnapshot
 import com.lamz.domain.model.UserLocation
+import com.lamz.presentation.common.UiText
 
+@Immutable
 data class SettingsUiState(
     val location: UserLocation? = null,
     val lastSyncFormatted: String? = null,
-    val permissionSnapshot: SystemPermissionSnapshot = SystemPermissionSnapshot(
+    val permissionSnapshot: PermissionSnapshot = PermissionSnapshot(
         notificationsGranted = true,
         exactAlarmGranted = true,
         fullScreenIntentGranted = true,
@@ -34,9 +36,9 @@ sealed interface SettingsEffect {
     data object NavigateBack : SettingsEffect
     data object NavigateToLocationPicker : SettingsEffect
     data object RequestPostNotificationsPermission : SettingsEffect
-    data class LaunchSettingsIntent(
-        val primaryIntent: Intent,
-        val fallbackIntent: Intent? = null,
-    ) : SettingsEffect
-    data class ShowSnackbar(val message: String) : SettingsEffect
+    data object OpenAppNotificationSettings : SettingsEffect
+    data object OpenExactAlarmSettings : SettingsEffect
+    data object OpenFullScreenIntentSettings : SettingsEffect
+    data object OpenBatteryOptimizationSettings : SettingsEffect
+    data class ShowSnackbar(val message: UiText) : SettingsEffect
 }

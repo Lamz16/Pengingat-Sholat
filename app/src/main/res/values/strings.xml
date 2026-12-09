@@ -1,6 +1,4 @@
 <resources>
-    <string name="app_name">Pengingat Sholat</string>
-
     <!-- Notification Channels -->
     <string name="channel_alarm_ring_name">Alarm Waktu Sholat (Dering)</string>
     <string name="channel_alarm_ring_desc">Alarm berdering dengan prioritas tinggi dan melewati mode Jangan Ganggu.</string>
@@ -85,4 +83,53 @@
     <string name="settings_last_sync_never">Belum pernah disinkronkan</string>
     <string name="settings_sync_now_button">Sinkronkan Jadwal</string>
     <string name="settings_reschedule_button">Jadwalkan Ulang Alarm</string>
+    <string name="settings_location_unset_city">Belum dipilih</string>
+    <string name="settings_location_unset_province">Silakan pilih wilayah Anda</string>
+
+    <!-- Home Additional Labels & Feedback -->
+    <string name="home_select_location_fallback">Pilih Wilayah</string>
+    <string name="home_next_badge_short">Berikutnya</string>
+    <string name="home_reminder_disabled">Pengingat nonaktif</string>
+    <string name="home_mode_ring">Dering</string>
+    <string name="home_mode_silent">Senyap</string>
+    <string name="home_offset_exact_label">Tepat waktu</string>
+    <string name="home_offset_before_format">%1$d mnt sebelum (%2$s)</string>
+    <string name="home_summary_format">%1$s • %2$s</string>
+    <string name="home_sync_success_snackbar">Jadwal diperbarui. %1$d alarm aktif terjadwal.</string>
+    <string name="home_toggle_enabled_snackbar">Pengingat %1$s diaktifkan.</string>
+    <string name="home_toggle_enabled_perm_snackbar">Pengingat %1$s diaktifkan (Aktifkan izin Alarm Presisi di Pengaturan).</string>
+    <string name="home_toggle_disabled_snackbar">Pengingat %1$s dinonaktifkan.</string>
+    <string name="home_custom_offset_error">Masukkan angka antara 0 hingga 120 menit</string>
+    <string name="home_save_config_exact_snackbar">Pengingat %1$s: %2$s, tepat waktu.</string>
+    <string name="home_save_config_exact_perm_snackbar">Pengingat %1$s: %2$s, tepat waktu. Aktifkan izin Alarm Presisi di Pengaturan.</string>
+    <string name="home_save_config_before_snackbar">Pengingat %1$s: %2$s, %3$d menit sebelum adzan.</string>
+    <string name="home_save_config_before_perm_snackbar">Pengingat %1$s: %2$s, %3$d menit sebelum adzan. Aktifkan izin Alarm Presisi di Pengaturan.</string>
+    <string name="sheet_minutes_suffix">menit</string>
+
+    <!-- Onboarding Feedback -->
+    <string name="onboarding_location_updated_snackbar">Lokasi diperbarui ke %1$s. %2$d alarm terjadwal.</string>
+
+    <!-- Settings Feedback -->
+    <string name="settings_notif_perm_granted_snackbar">Izin notifikasi berhasil diaktifkan.</string>
+    <string name="settings_notif_perm_denied_snackbar">Izin notifikasi belum diberikan. Anda dapat mengaktifkannya melalui Pengaturan Sistem.</string>
+    <string name="settings_sync_success_snackbar">Sinkronisasi berhasil. %1$d alarm terjadwal.</string>
+    <string name="settings_reschedule_success_snackbar">%1$d alarm sholat berhasil dijadwalkan ulang.</string>
+    <string name="settings_reschedule_perm_missing_snackbar">Izin Alarm Presisi belum aktif. Aktifkan izin di atas lalu coba lagi.</string>
+
+    <!-- Domain & Network Errors -->
+    <string name="error_no_internet">Tidak ada koneksi internet. Periksa jaringan Anda lalu coba lagi.</string>
+    <string name="error_timeout">Waktu permintaan ke server habis. Silakan coba lagi.</string>
+    <string name="error_unauthorized">Akses tidak diizinkan oleh server.</string>
+    <string name="error_forbidden">Permintaan ditolak oleh server.</string>
+    <string name="error_not_found">Data jadwal untuk wilayah ini tidak ditemukan.</string>
+    <string name="error_server">Server sedang mengalami gangguan. Silakan coba beberapa saat lagi.</string>
+    <string name="error_serialization">Format data dari server tidak dapat dibaca.</string>
+    <string name="error_empty_response">Data dari server kosong atau belum tersedia.</string>
+    <string name="error_unknown">Terjadi kesalahan saat memuat data. Mode offline tetap aktif.</string>
+    <string name="error_local_disk_full">Penyimpanan perangkat penuh.</string>
+    <string name="error_local_not_found">Data lokal tidak ditemukan.</string>
+    <string name="error_local_corrupted">Data lokal rusak. Silakan sinkronkan ulang.</string>
+    <string name="error_validation_empty_province">Nama provinsi tidak boleh kosong.</string>
+    <string name="error_validation_empty_location">Provinsi dan Kabupaten/Kota harus dipilih.</string>
+    <string name="error_location_not_configured">Lokasi belum dikonfigurasi.</string>
 </resources>

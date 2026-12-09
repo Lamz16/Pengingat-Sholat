@@ -1,8 +1,10 @@
 package com.lamz.presentation.alarm_alert
 
+import androidx.compose.runtime.Immutable
 import com.lamz.data.system.AlarmTriggerPayload
 import com.lamz.domain.model.PrayerName
 
+@Immutable
 data class AlarmAlertUiState(
     val prayerName: PrayerName = PrayerName.SUBUH,
     val prayerTimeFormatted: String = "--:--",

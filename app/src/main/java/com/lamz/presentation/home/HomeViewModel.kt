@@ -2,14 +2,18 @@ package com.lamz.presentation.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.lamz.data.system.SystemPermissionHelper
+import com.lamz.R
 import com.lamz.domain.model.PrayerAlarmConfig
 import com.lamz.domain.model.PrayerScheduleItem
 import com.lamz.domain.model.ReminderType
 import com.lamz.domain.model.TodayScheduleOverview
+import com.lamz.domain.model.fold
+import com.lamz.domain.repository.PermissionStatusRepository
 import com.lamz.domain.usecase.ObserveTodayScheduleUseCase
 import com.lamz.domain.usecase.SyncUpcomingSchedulesUseCase
 import com.lamz.domain.usecase.UpdatePrayerAlarmConfigUseCase
+import com.lamz.presentation.common.UiText
+import com.lamz.presentation.common.toUiText
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
@@ -36,7 +40,7 @@ class HomeViewModel @Inject constructor(
     private val observeTodayScheduleUseCase: ObserveTodayScheduleUseCase,
     private val updatePrayerAlarmConfigUseCase: UpdatePrayerAlarmConfigUseCase,
     private val syncUpcomingSchedulesUseCase: SyncUpcomingSchedulesUseCase,
-    private val permissionHelper: SystemPermissionHelper,
+    private val permissionStatusRepository: PermissionStatusRepository,
 ) : ViewModel() {
 
     private val currentDateFlow = MutableStateFlow(LocalDate.now())
@@ -44,10 +48,13 @@ class HomeViewModel @Inject constructor(
     private val _state = MutableStateFlow(
         HomeUiState(
             dateLabel = formatIndonesianDate(LocalDate.now()),
-            permissionSnapshot = permissionHelper.getPermissionSnapshot(),
+            permissionSnapshot = permissionStatusRepository.getPermissionSnapshot(),
         ),
     )
     val state: StateFlow<HomeUiState> = _state.asStateFlow()
+
+    private val _countdownText = MutableStateFlow("")
+    val countdownText: StateFlow<String> = _countdownText.asStateFlow()
 
     private val _effect = Channel<HomeEffect>(Channel.BUFFERED)
     val effect: Flow<HomeEffect> = _effect.receiveAsFlow()
@@ -93,15 +100,24 @@ class HomeViewModel @Inject constructor(
                     currentDateFlow.value = today
                 }
                 val nowTime = LocalTime.now()
-                _state.update { current ->
-                    val recalculatedItems = recalculateTimingFlags(current.prayerItems, nowTime)
-                    val nextPrayer = recalculatedItems.firstOrNull { it.isNext }
-                    current.copy(
-                        dateLabel = formatIndonesianDate(today),
-                        prayerItems = recalculatedItems,
-                        nextPrayer = nextPrayer,
-                        countdownText = buildCountdownText(nextPrayer, nowTime),
-                    )
+                val current = _state.value
+                val recalculatedItems = recalculateTimingFlags(current.prayerItems, nowTime)
+                val nextPrayer = recalculatedItems.firstOrNull { it.isNext }
+                val newDateLabel = formatIndonesianDate(today)
+
+                _countdownText.value = buildCountdownText(nextPrayer, nowTime)
+
+                if (recalculatedItems != current.prayerItems ||
+                    nextPrayer != current.nextPrayer ||
+                    newDateLabel != current.dateLabel
+                ) {
+                    _state.update { stateValue ->
+                        stateValue.copy(
+                            dateLabel = newDateLabel,
+                            prayerItems = recalculatedItems,
+                            nextPrayer = nextPrayer,
+                        )
+                    }
                 }
             }
         }
@@ -110,6 +126,7 @@ class HomeViewModel @Inject constructor(
     private fun applyOverview(overview: TodayScheduleOverview, nowTime: LocalTime) {
         val items = recalculateTimingFlags(overview.items, nowTime)
         val nextPrayer = items.firstOrNull { it.isNext }
+        _countdownText.value = buildCountdownText(nextPrayer, nowTime)
         _state.update { current ->
             current.copy(
                 dateLabel = formatIndonesianDate(overview.date),
@@ -117,7 +134,6 @@ class HomeViewModel @Inject constructor(
                 schedule = overview.schedule,
                 prayerItems = items,
                 nextPrayer = nextPrayer,
-                countdownText = buildCountdownText(nextPrayer, nowTime),
             )
         }
     }
@@ -155,7 +171,7 @@ class HomeViewModel @Inject constructor(
 
     private fun refreshPermissions() {
         _state.update {
-            it.copy(permissionSnapshot = permissionHelper.getPermissionSnapshot())
+            it.copy(permissionSnapshot = permissionStatusRepository.getPermissionSnapshot())
         }
     }
 
@@ -168,22 +184,21 @@ class HomeViewModel @Inject constructor(
                     _state.update {
                         it.copy(
                             isSyncing = false,
-                            permissionSnapshot = permissionHelper.getPermissionSnapshot(),
+                            permissionSnapshot = permissionStatusRepository.getPermissionSnapshot(),
                         )
                     }
                     _effect.send(
                         HomeEffect.ShowSnackbar(
-                            "Jadwal diperbarui. ${result.scheduledAlarms.size} alarm aktif terjadwal.",
+                            UiText.StringResource(
+                                R.string.home_sync_success_snackbar,
+                                listOf(result.scheduledAlarms.size),
+                            ),
                         ),
                     )
                 },
                 onFailure = { error ->
                     _state.update { it.copy(isSyncing = false) }
-                    _effect.send(
-                        HomeEffect.ShowSnackbar(
-                            error.localizedMessage ?: "Gagal menyinkronkan jadwal. Mode offline tetap aktif.",
-                        ),
-                    )
+                    _effect.send(HomeEffect.ShowSnackbar(error.toUiText()))
                 },
             )
         }
@@ -193,15 +208,21 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             val updated = config.copy(isEnabled = enabled)
             val result = updatePrayerAlarmConfigUseCase(updated)
-            val statusText = if (enabled) "diaktifkan" else "dinonaktifkan"
-            val extra = if (enabled && !result.exactAlarmPermissionGranted) {
-                " (Aktifkan izin Alarm Presisi di Pengaturan)"
-            } else {
-                ""
+            val message = when {
+                !enabled -> UiText.StringResource(
+                    R.string.home_toggle_disabled_snackbar,
+                    listOf(config.prayerName.displayName),
+                )
+                !result.exactAlarmPermissionGranted -> UiText.StringResource(
+                    R.string.home_toggle_enabled_perm_snackbar,
+                    listOf(config.prayerName.displayName),
+                )
+                else -> UiText.StringResource(
+                    R.string.home_toggle_enabled_snackbar,
+                    listOf(config.prayerName.displayName),
+                )
             }
-            _effect.send(
-                HomeEffect.ShowSnackbar("Pengingat ${config.prayerName.displayName} $statusText$extra."),
-            )
+            _effect.send(HomeEffect.ShowSnackbar(message))
         }
     }
 
@@ -268,7 +289,7 @@ class HomeViewModel @Inject constructor(
             ) {
                 current.copy(
                     customOffsetInput = digitsOnly,
-                    customOffsetError = "Masukkan angka antara 0 hingga 120 menit",
+                    customOffsetError = UiText.StringResource(R.string.home_custom_offset_error),
                 )
             } else {
                 current.copy(
@@ -302,27 +323,46 @@ class HomeViewModel @Inject constructor(
                     customOffsetInput = "",
                     customOffsetError = null,
                     isSavingConfig = false,
-                    permissionSnapshot = permissionHelper.getPermissionSnapshot(),
+                    permissionSnapshot = permissionStatusRepository.getPermissionSnapshot(),
                 )
             }
 
-            val modeLabel = if (configToSave.reminderType == ReminderType.RING) "Dering" else "Senyap"
-            val offsetLabel = if (configToSave.offsetMinutesBefore == 0) {
-                "tepat waktu"
+            val message = if (!configToSave.isEnabled) {
+                UiText.StringResource(
+                    R.string.home_toggle_disabled_snackbar,
+                    listOf(configToSave.prayerName.displayName),
+                )
             } else {
-                "${configToSave.offsetMinutesBefore} menit sebelum adzan"
+                val modeLabel = if (configToSave.reminderType == ReminderType.RING) "Dering" else "Senyap"
+                val needsPerm = !result.exactAlarmPermissionGranted
+                when {
+                    configToSave.offsetMinutesBefore == 0 && needsPerm -> UiText.StringResource(
+                        R.string.home_save_config_exact_perm_snackbar,
+                        listOf(configToSave.prayerName.displayName, modeLabel),
+                    )
+                    configToSave.offsetMinutesBefore == 0 -> UiText.StringResource(
+                        R.string.home_save_config_exact_snackbar,
+                        listOf(configToSave.prayerName.displayName, modeLabel),
+                    )
+                    needsPerm -> UiText.StringResource(
+                        R.string.home_save_config_before_perm_snackbar,
+                        listOf(
+                            configToSave.prayerName.displayName,
+                            modeLabel,
+                            configToSave.offsetMinutesBefore,
+                        ),
+                    )
+                    else -> UiText.StringResource(
+                        R.string.home_save_config_before_snackbar,
+                        listOf(
+                            configToSave.prayerName.displayName,
+                            modeLabel,
+                            configToSave.offsetMinutesBefore,
+                        ),
+                    )
+                }
             }
-            val summary = if (configToSave.isEnabled) {
-                "Pengingat ${configToSave.prayerName.displayName}: $modeLabel, $offsetLabel."
-            } else {
-                "Pengingat ${configToSave.prayerName.displayName} dinonaktifkan."
-            }
-            val permHint = if (configToSave.isEnabled && !result.exactAlarmPermissionGranted) {
-                " Aktifkan izin Alarm Presisi di Pengaturan."
-            } else {
-                ""
-            }
-            _effect.send(HomeEffect.ShowSnackbar(summary + permHint))
+            _effect.send(HomeEffect.ShowSnackbar(message))
         }
     }
 
@@ -330,12 +370,12 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch { _effect.send(effect) }
     }
 
-    private fun formatIndonesianDate(date: LocalDate): String {
-        val formatter = DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", INDONESIAN_LOCALE)
-        return date.format(formatter)
-    }
+    private fun formatIndonesianDate(date: LocalDate): String =
+        date.format(INDONESIAN_DATE_FORMATTER)
 
     companion object {
         private val INDONESIAN_LOCALE: Locale = Locale.forLanguageTag("id-ID")
+        private val INDONESIAN_DATE_FORMATTER: DateTimeFormatter =
+            DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", INDONESIAN_LOCALE)
     }
 }

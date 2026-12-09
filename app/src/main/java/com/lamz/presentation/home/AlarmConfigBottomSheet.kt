@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import com.lamz.R
 import com.lamz.domain.model.PrayerAlarmConfig
 import com.lamz.domain.model.ReminderType
+import com.lamz.presentation.common.UiText
 import com.lamz.ui.theme.MonoTimeFontFamily
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -60,7 +61,7 @@ fun AlarmConfigBottomSheet(
     config: PrayerAlarmConfig,
     prayerTime: LocalTime?,
     customOffsetInput: String,
-    customOffsetError: String?,
+    customOffsetError: UiText?,
     isSaving: Boolean,
     onIntent: (HomeIntent) -> Unit,
 ) {
@@ -182,11 +183,11 @@ fun AlarmConfigBottomSheet(
                     isError = customOffsetError != null,
                     label = { Text(text = stringResource(R.string.sheet_custom_offset_label)) },
                     supportingText = if (customOffsetError != null) {
-                        { Text(text = customOffsetError) }
+                        { Text(text = customOffsetError.asString()) }
                     } else {
                         null
                     },
-                    suffix = { Text(text = "menit") },
+                    suffix = { Text(text = stringResource(R.string.sheet_minutes_suffix)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier

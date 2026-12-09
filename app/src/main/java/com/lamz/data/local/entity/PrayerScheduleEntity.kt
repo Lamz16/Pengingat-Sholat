@@ -2,9 +2,15 @@ package com.lamz.data.local.entity
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
-@Entity(tableName = "prayer_schedules")
+@Entity(
+    tableName = "prayer_schedules",
+    indices = [
+        Index(value = ["province", "city"]),
+    ],
+)
 data class PrayerScheduleEntity(
     @PrimaryKey
     @ColumnInfo(name = "date_iso")

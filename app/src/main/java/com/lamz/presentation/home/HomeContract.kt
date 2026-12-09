@@ -1,22 +1,24 @@
 package com.lamz.presentation.home
 
-import com.lamz.data.system.SystemPermissionSnapshot
+import androidx.compose.runtime.Immutable
 import com.lamz.domain.model.DailyPrayerSchedule
+import com.lamz.domain.model.PermissionSnapshot
 import com.lamz.domain.model.PrayerAlarmConfig
 import com.lamz.domain.model.PrayerScheduleItem
 import com.lamz.domain.model.ReminderType
 import com.lamz.domain.model.UserLocation
+import com.lamz.presentation.common.UiText
 import java.time.LocalTime
 
+@Immutable
 data class HomeUiState(
     val dateLabel: String = "",
     val location: UserLocation? = null,
     val schedule: DailyPrayerSchedule? = null,
     val prayerItems: List<PrayerScheduleItem> = emptyList(),
     val nextPrayer: PrayerScheduleItem? = null,
-    val countdownText: String = "",
     val isSyncing: Boolean = false,
-    val permissionSnapshot: SystemPermissionSnapshot = SystemPermissionSnapshot(
+    val permissionSnapshot: PermissionSnapshot = PermissionSnapshot(
         notificationsGranted = true,
         exactAlarmGranted = true,
         fullScreenIntentGranted = true,
@@ -25,7 +27,7 @@ data class HomeUiState(
     val editingConfig: PrayerAlarmConfig? = null,
     val editingPrayerTime: LocalTime? = null,
     val customOffsetInput: String = "",
-    val customOffsetError: String? = null,
+    val customOffsetError: UiText? = null,
     val isSavingConfig: Boolean = false,
 )
 
@@ -50,5 +52,5 @@ sealed interface HomeIntent {
 sealed interface HomeEffect {
     data object NavigateToSettings : HomeEffect
     data object NavigateToLocationPicker : HomeEffect
-    data class ShowSnackbar(val message: String) : HomeEffect
+    data class ShowSnackbar(val message: UiText) : HomeEffect
 }

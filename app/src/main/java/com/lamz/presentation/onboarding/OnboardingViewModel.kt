@@ -4,11 +4,15 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
+import com.lamz.R
 import com.lamz.domain.model.City
 import com.lamz.domain.model.Province
+import com.lamz.domain.model.fold
 import com.lamz.domain.usecase.GetCitiesUseCase
 import com.lamz.domain.usecase.GetProvincesUseCase
 import com.lamz.domain.usecase.SaveLocationAndSyncUseCase
+import com.lamz.presentation.common.UiText
+import com.lamz.presentation.common.toUiText
 import com.lamz.presentation.navigation.OnboardingRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
@@ -80,8 +84,7 @@ class OnboardingViewModel @Inject constructor(
                     _state.update {
                         it.copy(
                             isLoadingProvinces = false,
-                            errorMessage = error.localizedMessage
-                                ?: "Gagal memuat daftar provinsi. Periksa koneksi internet Anda.",
+                            errorMessage = error.toUiText(),
                         )
                     }
                 },
@@ -145,8 +148,7 @@ class OnboardingViewModel @Inject constructor(
                     _state.update {
                         it.copy(
                             isLoadingCities = false,
-                            errorMessage = error.localizedMessage
-                                ?: "Gagal memuat kabupaten/kota untuk $provinceName.",
+                            errorMessage = error.toUiText(),
                         )
                     }
                 },
@@ -203,7 +205,10 @@ class OnboardingViewModel @Inject constructor(
                     if (current.isEditingLocation) {
                         _effect.send(
                             OnboardingEffect.NavigateBackWithSuccess(
-                                "Lokasi diperbarui ke ${city.name}. ${result.scheduledAlarms.size} alarm terjadwal.",
+                                UiText.StringResource(
+                                    R.string.onboarding_location_updated_snackbar,
+                                    listOf(city.name, result.scheduledAlarms.size),
+                                ),
                             ),
                         )
                     } else {
@@ -211,15 +216,14 @@ class OnboardingViewModel @Inject constructor(
                     }
                 },
                 onFailure = { error ->
-                    val message = error.localizedMessage
-                        ?: "Gagal menyinkronkan jadwal sholat. Silakan coba lagi."
+                    val uiMessage = error.toUiText()
                     _state.update {
                         it.copy(
                             isSavingAndSyncing = false,
-                            errorMessage = message,
+                            errorMessage = uiMessage,
                         )
                     }
-                    _effect.send(OnboardingEffect.ShowSnackbar(message))
+                    _effect.send(OnboardingEffect.ShowSnackbar(uiMessage))
                 },
             )
         }

@@ -3,17 +3,20 @@ package com.lamz.data.repository
 import com.lamz.data.local.dao.PrayerAlarmConfigDao
 import com.lamz.data.local.dao.PrayerScheduleDao
 import com.lamz.data.local.datastore.LocationPreferencesDataStore
+import com.lamz.data.local.entity.PrayerAlarmConfigEntity
 import com.lamz.data.local.mapper.LocalPrayerMapper
 import com.lamz.data.local.mapper.LocalPrayerMapper.toDomain
 import com.lamz.data.local.mapper.LocalPrayerMapper.toDomainOrNull
 import com.lamz.data.local.mapper.LocalPrayerMapper.toEntity
 import com.lamz.data.remote.EquranApi
 import com.lamz.data.remote.mapper.RemotePrayerMapper
+import com.lamz.data.remote.safeApiCall
+import com.lamz.domain.model.AppError
+import com.lamz.domain.model.AppResult
 import com.lamz.domain.model.DailyPrayerSchedule
 import com.lamz.domain.model.PrayerAlarmConfig
 import com.lamz.domain.model.PrayerName
 import com.lamz.domain.repository.PrayerRepository
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
@@ -49,41 +52,38 @@ class PrayerRepositoryImpl @Inject constructor(
         city: String,
         month: Int,
         year: Int,
-    ): Result<List<DailyPrayerSchedule>> {
-        return try {
-            val response = equranApi.getMonthlySchedule(
+    ): AppResult<List<DailyPrayerSchedule>, AppError> {
+        val apiResult = safeApiCall {
+            equranApi.getMonthlySchedule(
                 province = province.trim(),
                 city = city.trim(),
                 month = month,
                 year = year,
             )
-            val data = response.data
-            if (response.code != 200 || data == null || data.jadwal.isEmpty()) {
-                return Result.failure(
-                    IllegalStateException(
-                        response.message.ifBlank {
-                            "Jadwal sholat untuk $city ($month/$year) tidak tersedia."
-                        },
-                    ),
-                )
+        }
+
+        return when (apiResult) {
+            is AppResult.Error -> apiResult
+            is AppResult.Success -> {
+                val response = apiResult.data
+                val data = response.data
+                if (response.code != 200 || data == null || data.jadwal.isEmpty()) {
+                    return AppResult.Error(AppError.Network.EmptyResponse)
+                }
+
+                val domainSchedules = RemotePrayerMapper.mapMonthlySchedule(data)
+                val syncedAtMillis = System.currentTimeMillis()
+                val entities = domainSchedules.map { schedule ->
+                    schedule.toEntity(updatedAtEpochMillis = syncedAtMillis)
+                }
+
+                scheduleDao.upsertAll(entities)
+                val cutoffDate = LocalDate.now().minusDays(RETENTION_PAST_DAYS)
+                scheduleDao.deleteOlderThan(LocalPrayerMapper.formatDate(cutoffDate))
+                preferencesDataStore.updateLastSyncEpochMillis(syncedAtMillis)
+
+                AppResult.Success(domainSchedules)
             }
-
-            val domainSchedules = RemotePrayerMapper.mapMonthlySchedule(data)
-            val syncedAtMillis = System.currentTimeMillis()
-            val entities = domainSchedules.map { schedule ->
-                schedule.toEntity(updatedAtEpochMillis = syncedAtMillis)
-            }
-
-            scheduleDao.upsertAll(entities)
-            val cutoffDate = LocalDate.now().minusDays(RETENTION_PAST_DAYS)
-            scheduleDao.deleteOlderThan(LocalPrayerMapper.formatDate(cutoffDate))
-            preferencesDataStore.updateLastSyncEpochMillis(syncedAtMillis)
-
-            Result.success(domainSchedules)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Result.failure(e)
         }
     }
 
@@ -117,7 +117,7 @@ class PrayerRepositoryImpl @Inject constructor(
     }
 
     private fun mergeWithDefaults(
-        entities: List<com.lamz.data.local.entity.PrayerAlarmConfigEntity>,
+        entities: List<PrayerAlarmConfigEntity>,
     ): List<PrayerAlarmConfig> {
         val persistedMap = entities
             .mapNotNull { it.toDomainOrNull() }

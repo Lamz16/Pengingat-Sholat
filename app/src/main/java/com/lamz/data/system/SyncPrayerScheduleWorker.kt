@@ -5,6 +5,8 @@ import android.util.Log
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import com.lamz.BuildConfig
+import com.lamz.domain.model.fold
 import com.lamz.domain.usecase.SyncUpcomingSchedulesUseCase
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
@@ -17,19 +19,23 @@ class SyncPrayerScheduleWorker @AssistedInject constructor(
 ) : CoroutineWorker(appContext, workerParams) {
 
     override suspend fun doWork(): Result {
-        Log.d(TAG, "Starting scheduled prayer sync (attempt=${runAttemptCount + 1})")
+        if (BuildConfig.DEBUG) {
+            Log.d(TAG, "Starting scheduled prayer sync (attempt=${runAttemptCount + 1})")
+        }
 
         val syncResult = syncUpcomingSchedulesUseCase()
         return syncResult.fold(
             onSuccess = { rescheduleResult ->
-                Log.d(
-                    TAG,
-                    "Prayer sync completed. Rescheduled ${rescheduleResult.scheduledAlarms.size} upcoming alarms.",
-                )
+                if (BuildConfig.DEBUG) {
+                    Log.d(
+                        TAG,
+                        "Prayer sync completed. Rescheduled ${rescheduleResult.scheduledAlarms.size} upcoming alarms.",
+                    )
+                }
                 Result.success()
             },
             onFailure = { error ->
-                Log.w(TAG, "Prayer sync failed on attempt=${runAttemptCount + 1}", error)
+                Log.w(TAG, "Prayer sync failed on attempt=${runAttemptCount + 1}: $error")
                 if (runAttemptCount < MAX_RETRY_ATTEMPTS) {
                     Result.retry()
                 } else {

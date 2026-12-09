@@ -60,6 +60,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -79,6 +80,8 @@ import com.lamz.ui.theme.AlarmAccentGold
 import com.lamz.ui.theme.AlarmDeepEmerald
 import com.lamz.ui.theme.AlarmMidnight
 import com.lamz.ui.theme.MonoTimeFontFamily
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import java.time.format.DateTimeFormatter
 
 private val HOME_TIME_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
@@ -91,6 +94,7 @@ fun HomeRouteScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
 
     LifecycleResumeEffect(Unit) {
         viewModel.onIntent(HomeIntent.RefreshPermissions)
@@ -102,13 +106,16 @@ fun HomeRouteScreen(
             when (effect) {
                 HomeEffect.NavigateToSettings -> onNavigateToSettings()
                 HomeEffect.NavigateToLocationPicker -> onNavigateToLocationPicker()
-                is HomeEffect.ShowSnackbar -> snackbarHostState.showSnackbar(effect.message)
+                is HomeEffect.ShowSnackbar -> {
+                    snackbarHostState.showSnackbar(effect.message.asString(context))
+                }
             }
         }
     }
 
     HomeScreen(
         state = state,
+        countdownTextFlow = viewModel.countdownText,
         snackbarHostState = snackbarHostState,
         onIntent = viewModel::onIntent,
     )
@@ -120,6 +127,7 @@ fun HomeScreen(
     snackbarHostState: SnackbarHostState,
     onIntent: (HomeIntent) -> Unit,
     modifier: Modifier = Modifier,
+    countdownTextFlow: StateFlow<String> = remember { MutableStateFlow("") },
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -139,10 +147,11 @@ fun HomeScreen(
                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                item(key = "header") {
+                item(key = "header", contentType = "header") {
                     HomeTopHeader(
                         dateLabel = state.dateLabel,
-                        locationLabel = state.location?.displayLabel ?: "Pilih Wilayah",
+                        locationLabel = state.location?.displayLabel
+                            ?: stringResource(R.string.home_select_location_fallback),
                         isSyncing = state.isSyncing,
                         onLocationClick = { onIntent(HomeIntent.OpenLocationPicker) },
                         onRefreshClick = { onIntent(HomeIntent.RefreshSchedule) },
@@ -151,30 +160,30 @@ fun HomeScreen(
                 }
 
                 if (!state.permissionSnapshot.allCriticalPermissionsGranted) {
-                    item(key = "permission_warning") {
+                    item(key = "permission_warning", contentType = "permission_warning") {
                         PermissionWarningBanner(
                             onFixClick = { onIntent(HomeIntent.OpenSettings) },
                         )
                     }
                 }
 
-                item(key = "hero_card") {
+                item(key = "hero_card", contentType = "hero_card") {
                     NextPrayerHeroCard(
                         nextPrayer = state.nextPrayer,
-                        countdownText = state.countdownText,
+                        countdownTextFlow = countdownTextFlow,
                         schedule = state.schedule,
                     )
                 }
 
                 if (state.schedule == null) {
-                    item(key = "empty_schedule") {
+                    item(key = "empty_schedule", contentType = "empty_schedule") {
                         EmptyScheduleCard(
                             isSyncing = state.isSyncing,
                             onSyncClick = { onIntent(HomeIntent.RefreshSchedule) },
                         )
                     }
                 } else {
-                    item(key = "section_title") {
+                    item(key = "section_title", contentType = "section_title") {
                         Column(
                             modifier = Modifier.padding(top = 4.dp),
                             verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -195,6 +204,7 @@ fun HomeScreen(
                     items(
                         items = state.prayerItems,
                         key = { it.prayerTime.prayerName.name },
+                        contentType = { "prayer_card" },
                     ) { item ->
                         PrayerScheduleCard(
                             item = item,
@@ -211,7 +221,7 @@ fun HomeScreen(
                     }
                 }
 
-                item(key = "bottom_spacer") {
+                item(key = "bottom_spacer", contentType = "spacer") {
                     Spacer(modifier = Modifier.height(16.dp))
                 }
             }
@@ -364,9 +374,10 @@ private fun PermissionWarningBanner(
 @Composable
 private fun NextPrayerHeroCard(
     nextPrayer: PrayerScheduleItem?,
-    countdownText: String,
+    countdownTextFlow: StateFlow<String>,
     schedule: DailyPrayerSchedule?,
 ) {
+    val countdownText by countdownTextFlow.collectAsStateWithLifecycle()
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -549,15 +560,23 @@ private fun PrayerScheduleCard(
     }
 
     val summaryText = when {
-        !config.isEnabled -> "Pengingat nonaktif"
+        !config.isEnabled -> stringResource(R.string.home_reminder_disabled)
         else -> {
-            val modeText = if (config.reminderType == ReminderType.RING) "Dering" else "Senyap"
-            val offsetText = if (config.offsetMinutesBefore == 0) {
-                "Tepat waktu"
+            val modeText = if (config.reminderType == ReminderType.RING) {
+                stringResource(R.string.home_mode_ring)
             } else {
-                "${config.offsetMinutesBefore} mnt sebelum (${item.triggerTime.format(HOME_TIME_FORMATTER)})"
+                stringResource(R.string.home_mode_silent)
             }
-            "$modeText • $offsetText"
+            val offsetText = if (config.offsetMinutesBefore == 0) {
+                stringResource(R.string.home_offset_exact_label)
+            } else {
+                stringResource(
+                    R.string.home_offset_before_format,
+                    config.offsetMinutesBefore,
+                    item.triggerTime.format(HOME_TIME_FORMATTER),
+                )
+            }
+            stringResource(R.string.home_summary_format, modeText, offsetText)
         }
     }
 
@@ -627,7 +646,7 @@ private fun PrayerScheduleCard(
                             shape = RoundedCornerShape(999.dp),
                         ) {
                             Text(
-                                text = "Berikutnya",
+                                text = stringResource(R.string.home_next_badge_short),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onPrimary,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),

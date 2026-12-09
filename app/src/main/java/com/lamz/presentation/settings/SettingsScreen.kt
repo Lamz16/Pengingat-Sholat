@@ -1,8 +1,13 @@
 package com.lamz.presentation.settings
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -95,18 +100,42 @@ fun SettingsRouteScreen(
                 SettingsEffect.RequestPostNotificationsPermission -> {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                         notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        launchSettingsIntent(
+                            context = context,
+                            primaryIntent = createAppNotificationSettingsIntent(context),
+                        )
                     }
                 }
-                is SettingsEffect.LaunchSettingsIntent -> {
-                    try {
-                        context.startActivity(effect.primaryIntent)
-                    } catch (_: ActivityNotFoundException) {
-                        effect.fallbackIntent?.let { fallback ->
-                            runCatching { context.startActivity(fallback) }
-                        }
-                    }
+                SettingsEffect.OpenAppNotificationSettings -> {
+                    launchSettingsIntent(
+                        context = context,
+                        primaryIntent = createAppNotificationSettingsIntent(context),
+                    )
                 }
-                is SettingsEffect.ShowSnackbar -> snackbarHostState.showSnackbar(effect.message)
+                SettingsEffect.OpenExactAlarmSettings -> {
+                    launchSettingsIntent(
+                        context = context,
+                        primaryIntent = createExactAlarmSettingsIntent(context),
+                    )
+                }
+                SettingsEffect.OpenFullScreenIntentSettings -> {
+                    launchSettingsIntent(
+                        context = context,
+                        primaryIntent = createFullScreenIntentSettingsIntent(context),
+                        fallbackIntent = createAppNotificationSettingsIntent(context),
+                    )
+                }
+                SettingsEffect.OpenBatteryOptimizationSettings -> {
+                    launchSettingsIntent(
+                        context = context,
+                        primaryIntent = createIgnoreBatteryOptimizationIntent(context),
+                        fallbackIntent = createBatteryOptimizationListIntent(),
+                    )
+                }
+                is SettingsEffect.ShowSnackbar -> {
+                    snackbarHostState.showSnackbar(effect.message.asString(context))
+                }
             }
         }
     }
@@ -165,7 +194,7 @@ fun SettingsScreen(
                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
-                item(key = "location_section") {
+                item(key = "location_section", contentType = "settings_section") {
                     SettingsSectionCard(
                         title = stringResource(R.string.settings_section_location),
                     ) {
@@ -184,12 +213,14 @@ fun SettingsScreen(
                             Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = state.location?.city ?: "Belum dipilih",
+                                    text = state.location?.city
+                                        ?: stringResource(R.string.settings_location_unset_city),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                 )
                                 Text(
-                                    text = state.location?.province ?: "Silakan pilih wilayah Anda",
+                                    text = state.location?.province
+                                        ?: stringResource(R.string.settings_location_unset_province),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -204,7 +235,7 @@ fun SettingsScreen(
                     }
                 }
 
-                item(key = "permissions_section") {
+                item(key = "permissions_section", contentType = "settings_section") {
                     val perms = state.permissionSnapshot
                     SettingsSectionCard(
                         title = stringResource(R.string.settings_section_permissions),
@@ -247,7 +278,7 @@ fun SettingsScreen(
                     }
                 }
 
-                item(key = "sync_section") {
+                item(key = "sync_section", contentType = "settings_section") {
                     SettingsSectionCard(
                         title = stringResource(R.string.settings_section_sync),
                     ) {
@@ -451,3 +482,65 @@ private fun PermissionRowItem(
         }
     }
 }
+
+private fun launchSettingsIntent(
+    context: Context,
+    primaryIntent: Intent,
+    fallbackIntent: Intent? = null,
+) {
+    try {
+        context.startActivity(primaryIntent)
+    } catch (_: ActivityNotFoundException) {
+        fallbackIntent?.let { fallback ->
+            runCatching { context.startActivity(fallback) }
+        }
+    }
+}
+
+private fun createAppNotificationSettingsIntent(context: Context): Intent =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+    } else {
+        createAppDetailsSettingsIntent(context)
+    }
+
+private fun createExactAlarmSettingsIntent(context: Context): Intent =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+            data = Uri.parse("package:${context.packageName}")
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+    } else {
+        createAppDetailsSettingsIntent(context)
+    }
+
+private fun createFullScreenIntentSettingsIntent(context: Context): Intent =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+        Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT).apply {
+            data = Uri.parse("package:${context.packageName}")
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+    } else {
+        createAppNotificationSettingsIntent(context)
+    }
+
+@SuppressLint("BatteryLife")
+private fun createIgnoreBatteryOptimizationIntent(context: Context): Intent =
+    Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+        data = Uri.parse("package:${context.packageName}")
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+
+private fun createBatteryOptimizationListIntent(): Intent =
+    Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+
+private fun createAppDetailsSettingsIntent(context: Context): Intent =
+    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+        data = Uri.parse("package:${context.packageName}")
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }

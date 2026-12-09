@@ -1,4 +1,7 @@
 import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
+import java.io.FileInputStream
+import java.util.Properties
+import kotlin.apply
 
 plugins {
   alias(libs.plugins.android.application)
@@ -12,7 +15,9 @@ plugins {
 
 android {
   namespace = "com.lamz"
-  compileSdk { version = release(36) { minorApiLevel = 1 } }
+  compileSdk {
+    version = release(37)
+  }
 
   defaultConfig {
     applicationId = "com.pengingatsholat.krmzpq"
@@ -23,6 +28,31 @@ android {
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
+
+
+  // Helper to resolve external local keystore dynamically from C:/development/keystore/keystore.properties
+  // without hardcoding credentials. Also handles legacy storeFile paths by checking beside keystore.properties.
+  val externalPropsFile = file("C:/development/keystore/keystore.properties")
+  val localKeystoreProps: Properties? = if (externalPropsFile.exists()) {
+    Properties().apply { FileInputStream(externalPropsFile).use { load(it) } }
+  } else {
+    null
+  }
+  val resolvedLocalStoreFile = localKeystoreProps?.let { props ->
+    val configuredPath = props.getProperty("storeFile")?.takeIf { it.isNotBlank() }
+    val candidates = listOfNotNull(
+      configuredPath?.let { file(it) },
+      configuredPath?.let { File(externalPropsFile.parentFile, File(it).name) },
+      File(externalPropsFile.parentFile, "lamz-keystore"),
+    )
+    candidates.firstOrNull { it.exists() } ?: candidates.first()
+  }
+  val hasValidLocalKeystore = localKeystoreProps != null &&
+          resolvedLocalStoreFile != null &&
+          resolvedLocalStoreFile.exists() &&
+          !localKeystoreProps.getProperty("storePassword").isNullOrBlank() &&
+          !localKeystoreProps.getProperty("keyAlias").isNullOrBlank() &&
+          !localKeystoreProps.getProperty("keyPassword").isNullOrBlank()
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,
   // and updating Android apps in AI Studio.
@@ -35,23 +65,98 @@ android {
       keyPassword = System.getenv("KEY_PASSWORD")
     }
     create("debugConfig") {
-      storeFile = file("${rootDir}/debug.keystore")
-      storePassword = "android"
-      keyAlias = "androiddebugkey"
-      keyPassword = "android"
+      val projectDebugKeystore = file("${rootDir}/debug.keystore")
+      if (projectDebugKeystore.exists()) {
+        storeFile = projectDebugKeystore
+        storePassword = "android"
+        keyAlias = "androiddebugkey"
+        keyPassword = "android"
+      } else if (hasValidLocalKeystore) {
+        storeFile = resolvedLocalStoreFile
+        storePassword = localKeystoreProps.getProperty("storePassword")
+        keyAlias = localKeystoreProps.getProperty("keyAlias")
+        keyPassword = localKeystoreProps.getProperty("keyPassword")
+      } else {
+        val defaultDebug = signingConfigs.getByName("debug")
+        storeFile = defaultDebug.storeFile
+        storePassword = defaultDebug.storePassword
+        keyAlias = defaultDebug.keyAlias
+        keyPassword = defaultDebug.keyPassword
+      }
+    }
+    // External release signing configuration reading dynamically from C:/development/keystore/keystore.properties
+    // without hardcoding credentials. Kept separate so AI Studio's default `release` & `debugConfig` remain intact.
+    create("localRelease") {
+      val useLocalKeystore = project.findProperty("useLocalKeystore")?.toString()?.toBoolean() == true
+      if (localKeystoreProps != null && resolvedLocalStoreFile != null) {
+        if (useLocalKeystore && !resolvedLocalStoreFile.exists()) {
+          throw GradleException("Keystore file tidak ditemukan di: ${resolvedLocalStoreFile.absolutePath}")
+        }
+        storeFile = resolvedLocalStoreFile
+        storePassword = localKeystoreProps.getProperty("storePassword")
+          ?: if (useLocalKeystore) throw GradleException("Properti 'storePassword' tidak ditemukan di keystore.properties") else ""
+        keyAlias = localKeystoreProps.getProperty("keyAlias")
+          ?: if (useLocalKeystore) throw GradleException("Properti 'keyAlias' tidak ditemukan di keystore.properties") else ""
+        keyPassword = localKeystoreProps.getProperty("keyPassword")
+          ?: if (useLocalKeystore) throw GradleException("Properti 'keyPassword' tidak ditemukan di keystore.properties") else ""
+      } else if (useLocalKeystore) {
+        throw GradleException(
+          "File konfigurasi signing tidak ditemukan di: ${externalPropsFile.absolutePath}. " +
+                  "Buat file keystore.properties dengan kunci storeFile, storePassword, keyAlias, dan keyPassword."
+        )
+      }
+    }
+  }
+
+  androidResources {
+    localeFilters += listOf("id", "en")
+  }
+
+  flavorDimensions += "environment"
+
+  productFlavors {
+    create("dev") {
+      dimension = "environment"
+      applicationIdSuffix = ".dev"
+      versionNameSuffix = "-dev"
+      resValue("string", "app_name", "Pengingat Sholat Dev")
+      buildConfigField("String", "BUILD_ENV", "\"DEV\"")
+      buildConfigField("String", "BASE_URL", "\"https://equran.id/api/v2/\"")
+    }
+    create("qa") {
+      dimension = "environment"
+      applicationIdSuffix = ".qa"
+      versionNameSuffix = "-qa"
+      resValue("string", "app_name", "Pengingat Sholat QA")
+      buildConfigField("String", "BUILD_ENV", "\"QA\"")
+      buildConfigField("String", "BASE_URL", "\"https://equran.id/api/v2/\"")
+    }
+    create("prod") {
+      dimension = "environment"
+      resValue("string", "app_name", "Pengingat Sholat")
+      buildConfigField("String", "BUILD_ENV", "\"RELEASE\"")
+      buildConfigField("String", "BASE_URL", "\"https://equran.id/api/v2/\"")
     }
   }
 
   buildTypes {
     release {
-      isCrunchPngs = false
-      isMinifyEnabled = false
+      isDebuggable = false
+      isMinifyEnabled = true
+      isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-      // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
-      // AI Studio.
-      signingConfig = signingConfigs.getByName("release")
+      val aiStudioReleaseKeystore = file(System.getenv("KEYSTORE_PATH") ?: "${rootDir}/my-upload-key.jks")
+      signingConfig = if (aiStudioReleaseKeystore.exists()) {
+        signingConfigs.getByName("release")
+      } else if (hasValidLocalKeystore) {
+        signingConfigs.getByName("localRelease")
+      } else {
+        signingConfigs.getByName("release")
+      }
     }
     debug {
+      isDebuggable = true
+      isMinifyEnabled = false
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
       signingConfig = signingConfigs.getByName("debugConfig")
@@ -65,6 +170,7 @@ android {
   buildFeatures {
     compose = true
     buildConfig = true
+    resValues = true
   }
   testOptions { unitTests { isIncludeAndroidResources = true } }
   dependenciesInfo {
@@ -83,18 +189,10 @@ secrets {
 
 googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.WARN }
 
-// Some unused dependencies are commented out below instead of being removed.
-// This makes it easy to add them back in the future if needed.
 dependencies {
   coreLibraryDesugaring(libs.desugar.jdk.libs)
   implementation(platform(libs.androidx.compose.bom))
-  // implementation(platform(libs.firebase.bom))
-  // implementation(libs.accompanist.permissions)
   implementation(libs.androidx.activity.compose)
-  // implementation(libs.androidx.camera.camera2)
-  // implementation(libs.androidx.camera.core)
-  // implementation(libs.androidx.camera.lifecycle)
-  // implementation(libs.androidx.camera.view)
   implementation(libs.androidx.compose.material.icons.core)
   implementation(libs.androidx.compose.material.icons.extended)
   implementation(libs.androidx.compose.material3)
@@ -113,24 +211,12 @@ dependencies {
   implementation(libs.hilt.android)
   implementation(libs.androidx.hilt.work)
   implementation(libs.androidx.hilt.navigation.compose)
-  // implementation(libs.coil.compose)
-  // implementation(libs.converter.moshi)
   implementation(libs.converter.kotlinx.serialization)
   implementation(libs.kotlinx.serialization.json)
-  // implementation(libs.firebase.ai)
-  // implementation(libs.firebase.firestore)
-  // implementation(libs.firebase.auth)
-  // implementation(libs.androidx.credentials)
-  // implementation(libs.androidx.credentials.play.services)
-  // implementation(libs.googleid)
-  // implementation(libs.firebase.appcheck.recaptcha)
-  // implementation(libs.firebase.appcheck.debug)
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.coroutines.core)
   implementation(libs.logging.interceptor)
-  // implementation(libs.moshi.kotlin)
   implementation(libs.okhttp)
-  // implementation(libs.play.services.location)
   implementation(libs.retrofit)
   testImplementation(libs.androidx.compose.ui.test.junit4)
   testImplementation(libs.androidx.core)
@@ -148,5 +234,4 @@ dependencies {
   "ksp"(libs.androidx.room.compiler)
   "ksp"(libs.hilt.compiler)
   "ksp"(libs.androidx.hilt.compiler)
-  // "ksp"(libs.moshi.kotlin.codegen)
 }

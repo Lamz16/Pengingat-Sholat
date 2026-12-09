@@ -10,6 +10,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import com.lamz.BuildConfig
 import com.lamz.domain.repository.ScheduleSyncScheduler
 import java.time.Duration
 import java.time.ZonedDateTime
@@ -27,6 +28,7 @@ class WorkManagerSyncSchedulerImpl @Inject constructor(
 
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
+            .setRequiresBatteryNotLow(true)
             .build()
 
         // Target is 21:25 with 20-minute flex window => runs strictly between 21:05 and 21:25 local time
@@ -52,15 +54,18 @@ class WorkManagerSyncSchedulerImpl @Inject constructor(
             periodicRequest,
         )
 
-        Log.d(
-            TAG,
-            "Scheduled daily prayer sync (>21:00) with initialDelay=${initialDelayMillis / 60_000L} min",
-        )
+        if (BuildConfig.DEBUG) {
+            Log.d(
+                TAG,
+                "Scheduled daily prayer sync (>21:00) with initialDelay=${initialDelayMillis / 60_000L} min",
+            )
+        }
     }
 
     override fun enqueueOneTimeImmediateSync() {
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
+            .setRequiresBatteryNotLow(true)
             .build()
 
         val oneTimeRequest = OneTimeWorkRequestBuilder<SyncPrayerScheduleWorker>()
