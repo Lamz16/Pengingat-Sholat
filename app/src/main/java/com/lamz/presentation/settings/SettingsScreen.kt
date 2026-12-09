@@ -492,7 +492,11 @@ private fun launchSettingsIntent(
         context.startActivity(primaryIntent)
     } catch (_: ActivityNotFoundException) {
         fallbackIntent?.let { fallback ->
-            runCatching { context.startActivity(fallback) }
+            try {
+                context.startActivity(fallback)
+            } catch (_: ActivityNotFoundException) {
+                // No system activity available to handle fallback settings intent
+            }
         }
     }
 }
