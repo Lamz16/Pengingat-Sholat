@@ -69,6 +69,7 @@ class RescheduleAllUpcomingAlarmsUseCase @Inject constructor(
                         reminderType = config.reminderType,
                         locationLabel = location?.displayLabel
                             ?: "${schedule.city}, ${schedule.province}",
+                        ringtoneUri = config.ringtoneUri,
                     )
                 } else {
                     null
