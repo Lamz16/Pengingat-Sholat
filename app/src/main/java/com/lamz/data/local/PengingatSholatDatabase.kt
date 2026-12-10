@@ -12,7 +12,7 @@ import com.lamz.data.local.entity.PrayerScheduleEntity
         PrayerScheduleEntity::class,
         PrayerAlarmConfigEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = false,
 )
 abstract class PengingatSholatDatabase : RoomDatabase() {
