@@ -57,6 +57,8 @@ object LocalPrayerMapper {
             isEnabled = isEnabled,
             offsetMinutesBefore = offsetMinutesBefore,
             reminderType = ReminderType.fromNameOrDefault(reminderType),
+            ringtoneUri = ringtoneUri,
+            ringtoneTitle = ringtoneTitle,
         ).normalized()
     }
 
@@ -67,6 +69,8 @@ object LocalPrayerMapper {
             isEnabled = clean.isEnabled,
             offsetMinutesBefore = clean.offsetMinutesBefore,
             reminderType = clean.reminderType.name,
+            ringtoneUri = clean.ringtoneUri,
+            ringtoneTitle = clean.ringtoneTitle,
         )
     }
 }
