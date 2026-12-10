@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.NotificationsPaused
 import androidx.compose.material.icons.filled.Schedule
@@ -29,11 +30,13 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -44,6 +47,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.lamz.R
 import com.lamz.domain.model.PrayerAlarmConfig
@@ -224,6 +228,16 @@ fun AlarmConfigBottomSheet(
                 )
             }
 
+            if (config.reminderType == ReminderType.RING) {
+                PrayerRingtoneSelectorSection(
+                    ringtoneUri = config.ringtoneUri,
+                    ringtoneTitle = config.ringtoneTitle,
+                    enabled = config.isEnabled,
+                    onPickClick = { onIntent(HomeIntent.PickPrayerRingtone) },
+                    onResetClick = { onIntent(HomeIntent.ResetPrayerRingtone) },
+                )
+            }
+
             Button(
                 onClick = { onIntent(HomeIntent.SaveAlarmConfig) },
                 enabled = customOffsetError == null && !isSaving,
@@ -316,6 +330,94 @@ private fun ReminderTypeOptionCard(
                 onClick = if (enabled) onClick else null,
                 enabled = enabled,
             )
+        }
+    }
+}
+
+@Composable
+private fun PrayerRingtoneSelectorSection(
+    ringtoneUri: String?,
+    ringtoneTitle: String?,
+    enabled: Boolean,
+    onPickClick: () -> Unit,
+    onResetClick: () -> Unit,
+) {
+    val hasCustomRingtone = !ringtoneUri.isNullOrBlank()
+    val displayTitle = when {
+        !ringtoneTitle.isNullOrBlank() -> ringtoneTitle
+        hasCustomRingtone -> stringResource(R.string.sheet_ringtone_custom_selected)
+        else -> stringResource(R.string.sheet_ringtone_follow_global)
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+            text = stringResource(R.string.sheet_ringtone_section),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            border = BorderStroke(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant,
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .clickable(enabled = enabled, onClick = onPickClick)
+                .testTag("sheet_ringtone_card"),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.MusicNote,
+                    contentDescription = null,
+                    tint = if (enabled) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                    },
+                    modifier = Modifier.size(22.dp),
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = displayTitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        color = if (enabled) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+                        },
+                    )
+                }
+                if (hasCustomRingtone) {
+                    TextButton(
+                        onClick = onResetClick,
+                        enabled = enabled,
+                        modifier = Modifier.testTag("sheet_ringtone_reset_button"),
+                    ) {
+                        Text(text = stringResource(R.string.sheet_ringtone_reset_button))
+                    }
+                }
+                OutlinedButton(
+                    onClick = onPickClick,
+                    enabled = enabled,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.testTag("sheet_ringtone_choose_button"),
+                ) {
+                    Text(text = stringResource(R.string.sheet_ringtone_choose_button))
+                }
+            }
         }
     }
 }
