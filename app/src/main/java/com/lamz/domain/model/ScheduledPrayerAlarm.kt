@@ -12,4 +12,5 @@ data class ScheduledPrayerAlarm(
     val offsetMinutesBefore: Int,
     val reminderType: ReminderType,
     val locationLabel: String,
+    val ringtoneUri: String? = null,
 )
