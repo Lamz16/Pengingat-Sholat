@@ -6,7 +6,6 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -73,6 +72,9 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lamz.R
+import com.lamz.presentation.common.createAlarmRingtonePickerIntent
+import com.lamz.presentation.common.extractPickedRingtoneUri
+import com.lamz.presentation.common.resolveRingtoneTitle
 
 @Composable
 fun SettingsRouteScreen(
@@ -95,13 +97,7 @@ fun SettingsRouteScreen(
     ) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
             val pickedUri = extractPickedRingtoneUri(result.data)
-            val title = pickedUri?.let { uri ->
-                try {
-                    RingtoneManager.getRingtone(context, uri)?.getTitle(context)
-                } catch (_: Exception) {
-                    null
-                }
-            }
+            val title = resolveRingtoneTitle(context, pickedUri)
             viewModel.onIntent(
                 SettingsIntent.RingtoneSelected(
                     uri = pickedUri?.toString(),
@@ -627,39 +623,3 @@ private fun createAppDetailsSettingsIntent(context: Context): Intent =
         data = Uri.parse("package:${context.packageName}")
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
-
-private fun createAlarmRingtonePickerIntent(
-    context: Context,
-    currentUri: String?,
-): Intent {
-    val defaultAlarmUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-    val existingUri = currentUri?.let { raw ->
-        try {
-            Uri.parse(raw)
-        } catch (_: Exception) {
-            null
-        }
-    } ?: defaultAlarmUri
-
-    return Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
-        putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
-        putExtra(
-            RingtoneManager.EXTRA_RINGTONE_TITLE,
-            context.getString(R.string.settings_ringtone_picker_title),
-        )
-        putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
-        putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
-        putExtra(RingtoneManager.EXTRA_RINGTONE_DEFAULT_URI, defaultAlarmUri)
-        putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, existingUri)
-    }
-}
-
-private fun extractPickedRingtoneUri(data: Intent?): Uri? {
-    if (data == null) return null
-    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java)
-    } else {
-        @Suppress("DEPRECATION")
-        data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
-    }
-}
