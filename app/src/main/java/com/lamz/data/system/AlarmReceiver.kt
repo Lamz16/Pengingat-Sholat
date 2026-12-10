@@ -68,6 +68,7 @@ class AlarmReceiver : BroadcastReceiver() {
 
     companion object {
         private const val TAG = "AlarmReceiver"
-        const val ACTION_PRAYER_ALARM_TRIGGER = "com.example.action.PRAYER_ALARM_TRIGGER"
+        val ACTION_PRAYER_ALARM_TRIGGER =
+            "${BuildConfig.APPLICATION_ID}.action.PRAYER_ALARM_TRIGGER"
     }
 }
