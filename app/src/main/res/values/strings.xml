@@ -60,6 +60,12 @@
     <string name="sheet_type_ring_desc">Berbunyi keras via USAGE_ALARM meski HP Senyap/Getar/DND + layar alarm.</string>
     <string name="sheet_type_silent_title">Senyap (Visual)</string>
     <string name="sheet_type_silent_desc">Hanya menampilkan notifikasi visual tanpa membunyikan suara alarm.</string>
+    <string name="sheet_ringtone_section">Nada Dering Khusus</string>
+    <string name="sheet_ringtone_follow_global">Ikuti Nada Default Pengaturan</string>
+    <string name="sheet_ringtone_custom_selected">Nada Kustom</string>
+    <string name="sheet_ringtone_choose_button">Pilih</string>
+    <string name="sheet_ringtone_reset_button">Default</string>
+    <string name="sheet_ringtone_picker_title">Pilih Nada Dering %1$s</string>
     <string name="sheet_save_button">Simpan Pengaturan</string>
 
     <!-- Settings Screen -->
