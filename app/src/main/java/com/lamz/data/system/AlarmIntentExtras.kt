@@ -1,6 +1,7 @@
 package com.lamz.data.system
 
 import android.content.Intent
+import com.lamz.BuildConfig
 import com.lamz.domain.model.PrayerName
 import com.lamz.domain.model.ReminderType
 import com.lamz.domain.model.ScheduledPrayerAlarm
@@ -13,6 +14,7 @@ data class AlarmTriggerPayload(
     val offsetMinutesBefore: Int,
     val reminderType: ReminderType,
     val locationLabel: String,
+    val ringtoneUri: String? = null,
 ) {
     fun writeToIntent(intent: Intent): Intent = intent.apply {
         putExtra(EXTRA_ALARM_ID, alarmId)
@@ -21,17 +23,23 @@ data class AlarmTriggerPayload(
         putExtra(EXTRA_OFFSET_MINUTES, offsetMinutesBefore)
         putExtra(EXTRA_REMINDER_TYPE, reminderType.name)
         putExtra(EXTRA_LOCATION_LABEL, locationLabel)
+        if (!ringtoneUri.isNullOrBlank()) {
+            putExtra(EXTRA_RINGTONE_URI, ringtoneUri)
+        } else {
+            removeExtra(EXTRA_RINGTONE_URI)
+        }
     }
 
     companion object {
         private val TIME_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
-        const val EXTRA_ALARM_ID = "com.example.extra.ALARM_ID"
-        const val EXTRA_PRAYER_NAME = "com.example.extra.PRAYER_NAME"
-        const val EXTRA_PRAYER_TIME = "com.example.extra.PRAYER_TIME"
-        const val EXTRA_OFFSET_MINUTES = "com.example.extra.OFFSET_MINUTES"
-        const val EXTRA_REMINDER_TYPE = "com.example.extra.REMINDER_TYPE"
-        const val EXTRA_LOCATION_LABEL = "com.example.extra.LOCATION_LABEL"
+        val EXTRA_ALARM_ID = "${BuildConfig.APPLICATION_ID}.extra.ALARM_ID"
+        val EXTRA_PRAYER_NAME = "${BuildConfig.APPLICATION_ID}.extra.PRAYER_NAME"
+        val EXTRA_PRAYER_TIME = "${BuildConfig.APPLICATION_ID}.extra.PRAYER_TIME"
+        val EXTRA_OFFSET_MINUTES = "${BuildConfig.APPLICATION_ID}.extra.OFFSET_MINUTES"
+        val EXTRA_REMINDER_TYPE = "${BuildConfig.APPLICATION_ID}.extra.REMINDER_TYPE"
+        val EXTRA_LOCATION_LABEL = "${BuildConfig.APPLICATION_ID}.extra.LOCATION_LABEL"
+        val EXTRA_RINGTONE_URI = "${BuildConfig.APPLICATION_ID}.extra.RINGTONE_URI"
 
         fun fromScheduledAlarm(alarm: ScheduledPrayerAlarm): AlarmTriggerPayload =
             AlarmTriggerPayload(
@@ -41,6 +49,7 @@ data class AlarmTriggerPayload(
                 offsetMinutesBefore = alarm.offsetMinutesBefore,
                 reminderType = alarm.reminderType,
                 locationLabel = alarm.locationLabel,
+                ringtoneUri = alarm.ringtoneUri,
             )
 
         fun fromIntent(intent: Intent?): AlarmTriggerPayload? {
@@ -54,6 +63,7 @@ data class AlarmTriggerPayload(
                 intent.getStringExtra(EXTRA_REMINDER_TYPE),
             )
             val locationLabel = intent.getStringExtra(EXTRA_LOCATION_LABEL).orEmpty()
+            val ringtoneUri = intent.getStringExtra(EXTRA_RINGTONE_URI)?.takeIf { it.isNotBlank() }
 
             return AlarmTriggerPayload(
                 alarmId = alarmId,
@@ -62,6 +72,7 @@ data class AlarmTriggerPayload(
                 offsetMinutesBefore = offsetMinutes,
                 reminderType = reminderType,
                 locationLabel = locationLabel,
+                ringtoneUri = ringtoneUri,
             )
         }
     }
