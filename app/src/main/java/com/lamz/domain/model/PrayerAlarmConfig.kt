@@ -5,9 +5,13 @@ data class PrayerAlarmConfig(
     val isEnabled: Boolean = true,
     val offsetMinutesBefore: Int = 0,
     val reminderType: ReminderType = ReminderType.RING,
+    val ringtoneUri: String? = null,
+    val ringtoneTitle: String? = null,
 ) {
     fun normalized(): PrayerAlarmConfig = copy(
         offsetMinutesBefore = offsetMinutesBefore.coerceIn(MIN_OFFSET_MINUTES, MAX_OFFSET_MINUTES),
+        ringtoneUri = ringtoneUri?.takeIf { it.isNotBlank() },
+        ringtoneTitle = ringtoneTitle?.takeIf { it.isNotBlank() },
     )
 
     companion object {
