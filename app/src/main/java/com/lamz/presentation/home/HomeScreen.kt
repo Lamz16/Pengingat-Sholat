@@ -1,5 +1,9 @@
 package com.lamz.presentation.home
 
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -78,6 +82,9 @@ import com.lamz.domain.model.DailyPrayerSchedule
 import com.lamz.domain.model.PrayerName
 import com.lamz.domain.model.PrayerScheduleItem
 import com.lamz.domain.model.ReminderType
+import com.lamz.presentation.common.createAlarmRingtonePickerIntent
+import com.lamz.presentation.common.extractPickedRingtoneUri
+import com.lamz.presentation.common.resolveRingtoneTitle
 import com.lamz.ui.theme.AlarmAccentGold
 import com.lamz.ui.theme.AlarmDeepEmerald
 import com.lamz.ui.theme.AlarmMidnight
@@ -98,6 +105,21 @@ fun HomeRouteScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
 
+    val ringtonePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val pickedUri = extractPickedRingtoneUri(result.data)
+            val title = resolveRingtoneTitle(context, pickedUri)
+            viewModel.onIntent(
+                HomeIntent.PrayerRingtoneSelected(
+                    uri = pickedUri?.toString(),
+                    title = title,
+                ),
+            )
+        }
+    }
+
     LifecycleResumeEffect(Unit) {
         viewModel.onIntent(HomeIntent.RefreshPermissions)
         onPauseOrDispose {}
@@ -108,6 +130,23 @@ fun HomeRouteScreen(
             when (effect) {
                 HomeEffect.NavigateToSettings -> onNavigateToSettings()
                 HomeEffect.NavigateToLocationPicker -> onNavigateToLocationPicker()
+                is HomeEffect.LaunchRingtonePicker -> {
+                    val pickerIntent = createAlarmRingtonePickerIntent(
+                        context = context,
+                        currentUri = effect.currentUri,
+                        pickerTitle = context.getString(
+                            R.string.sheet_ringtone_picker_title,
+                            effect.prayerDisplayName,
+                        ),
+                    )
+                    try {
+                        ringtonePickerLauncher.launch(pickerIntent)
+                    } catch (_: ActivityNotFoundException) {
+                        snackbarHostState.showSnackbar(
+                            context.getString(R.string.settings_ringtone_picker_unavailable),
+                        )
+                    }
+                }
                 is HomeEffect.ShowSnackbar -> {
                     snackbarHostState.showSnackbar(effect.message.asString(context))
                 }
