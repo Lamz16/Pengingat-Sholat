@@ -20,6 +20,7 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import android.util.Log
 import androidx.core.app.ServiceCompat
+import com.lamz.BuildConfig
 import com.lamz.di.IoDispatcher
 import com.lamz.domain.repository.AlarmSoundRepository
 import com.lamz.presentation.alarm_alert.AlarmAlertActivity
@@ -134,12 +135,12 @@ class AlarmRingService : Service() {
             foregroundServiceType,
         )
 
-        startAlarmAudio()
+        startAlarmAudio(perPrayerRingtoneUri = payload.ringtoneUri)
         startAlarmVibration()
         scheduleAutoStop()
     }
 
-    private fun startAlarmAudio() {
+    private fun startAlarmAudio(perPrayerRingtoneUri: String?) {
         val manager = getSystemService(AUDIO_SERVICE) as? AudioManager
         audioManager = manager
 
@@ -152,7 +153,7 @@ class AlarmRingService : Service() {
 
         audioStartJob?.cancel()
         audioStartJob = serviceScope.launch {
-            val savedUriString = try {
+            val savedGlobalUriString = try {
                 withContext(ioDispatcher) {
                     alarmSoundRepository.getRingtonePreference().uri
                 }
@@ -164,7 +165,10 @@ class AlarmRingService : Service() {
             }
 
             val candidateUris = buildList {
-                savedUriString?.let { raw ->
+                perPrayerRingtoneUri?.takeIf { it.isNotBlank() }?.let { raw ->
+                    runCatching { raw.toUri() }.getOrNull()?.let(::add)
+                }
+                savedGlobalUriString?.takeIf { it.isNotBlank() }?.let { raw ->
                     runCatching { raw.toUri() }.getOrNull()?.let(::add)
                 }
                 RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)?.let(::add)
@@ -372,8 +376,8 @@ class AlarmRingService : Service() {
         private const val FULLSCREEN_REQUEST_CODE = 9101
         private const val DISMISS_REQUEST_CODE = 9102
 
-        const val ACTION_START_ALARM = "com.lamz.action.START_PRAYER_ALARM"
-        const val ACTION_STOP_ALARM = "com.lamz.action.STOP_PRAYER_ALARM"
+        val ACTION_START_ALARM = "${BuildConfig.APPLICATION_ID}.action.START_PRAYER_ALARM"
+        val ACTION_STOP_ALARM = "${BuildConfig.APPLICATION_ID}.action.STOP_PRAYER_ALARM"
 
         fun createStartIntent(
             context: Context,
