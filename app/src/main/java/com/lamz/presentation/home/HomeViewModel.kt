@@ -75,6 +75,9 @@ class HomeViewModel @Inject constructor(
             is HomeIntent.SelectOffsetPreset -> selectOffsetPreset(intent.minutes)
             is HomeIntent.UpdateCustomOffsetInput -> updateCustomOffsetInput(intent.rawInput)
             is HomeIntent.SelectReminderType -> selectReminderType(intent.reminderType)
+            HomeIntent.PickPrayerRingtone -> pickPrayerRingtone()
+            is HomeIntent.PrayerRingtoneSelected -> updatePrayerRingtone(intent.uri, intent.title)
+            HomeIntent.ResetPrayerRingtone -> resetPrayerRingtone()
             HomeIntent.SaveAlarmConfig -> saveAlarmConfig()
             HomeIntent.OpenSettings -> emitEffect(HomeEffect.NavigateToSettings)
             HomeIntent.OpenLocationPicker -> emitEffect(HomeEffect.NavigateToLocationPicker)
@@ -305,6 +308,40 @@ class HomeViewModel @Inject constructor(
         _state.update { current ->
             val editing = current.editingConfig ?: return@update current
             current.copy(editingConfig = editing.copy(reminderType = reminderType))
+        }
+    }
+
+    private fun pickPrayerRingtone() {
+        val editing = _state.value.editingConfig ?: return
+        emitEffect(
+            HomeEffect.LaunchRingtonePicker(
+                prayerDisplayName = editing.prayerName.displayName,
+                currentUri = editing.ringtoneUri,
+            ),
+        )
+    }
+
+    private fun updatePrayerRingtone(uri: String?, title: String?) {
+        _state.update { current ->
+            val editing = current.editingConfig ?: return@update current
+            current.copy(
+                editingConfig = editing.copy(
+                    ringtoneUri = uri?.takeIf { it.isNotBlank() },
+                    ringtoneTitle = title?.takeIf { it.isNotBlank() },
+                ),
+            )
+        }
+    }
+
+    private fun resetPrayerRingtone() {
+        _state.update { current ->
+            val editing = current.editingConfig ?: return@update current
+            current.copy(
+                editingConfig = editing.copy(
+                    ringtoneUri = null,
+                    ringtoneTitle = null,
+                ),
+            )
         }
     }
 
