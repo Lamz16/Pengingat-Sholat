@@ -15,4 +15,8 @@ data class PrayerAlarmConfigEntity(
     val offsetMinutesBefore: Int,
     @ColumnInfo(name = "reminder_type")
     val reminderType: String,
+    @ColumnInfo(name = "ringtone_uri")
+    val ringtoneUri: String? = null,
+    @ColumnInfo(name = "ringtone_title")
+    val ringtoneTitle: String? = null,
 )
