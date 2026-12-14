@@ -23,8 +23,8 @@ class AlarmAlertActivity : ComponentActivity() {
     private val viewModel: AlarmAlertViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        configureLockScreenBehavior()
         super.onCreate(savedInstanceState)
+        configureLockScreenBehavior()
         enableEdgeToEdge()
 
         AlarmTriggerPayload.fromIntent(intent)?.let { payload ->
@@ -57,6 +57,7 @@ class AlarmAlertActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        configureLockScreenBehavior()
         AlarmTriggerPayload.fromIntent(intent)?.let { payload ->
             viewModel.onIntent(AlarmAlertIntent.Initialize(payload))
         }
@@ -66,14 +67,14 @@ class AlarmAlertActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true)
             setTurnScreenOn(true)
-        } else {
-            @Suppress("DEPRECATION")
-            window.addFlags(
-                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
-                    WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON,
-            )
         }
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        @Suppress("DEPRECATION")
+        window.addFlags(
+            WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON or
+                WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
+                WindowManager.LayoutParams.FLAG_ALLOW_LOCK_WHILE_SCREEN_ON,
+        )
     }
 
     companion object {
@@ -83,7 +84,8 @@ class AlarmAlertActivity : ComponentActivity() {
         ): Intent = Intent(context, AlarmAlertActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or
                 Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                Intent.FLAG_ACTIVITY_SINGLE_TOP
+                Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                Intent.FLAG_ACTIVITY_NO_USER_ACTION
             payload.writeToIntent(this)
         }
     }

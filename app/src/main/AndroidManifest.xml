@@ -49,9 +49,10 @@
             android:name=".presentation.alarm_alert.AlarmAlertActivity"
             android:excludeFromRecents="true"
             android:exported="false"
-            android:launchMode="singleTop"
+            android:launchMode="singleInstance"
             android:showOnLockScreen="true"
             android:showWhenLocked="true"
+            android:taskAffinity=""
             android:theme="@style/Theme.MyApplication"
             android:turnScreenOn="true" />
 

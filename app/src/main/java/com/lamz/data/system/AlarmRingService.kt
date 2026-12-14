@@ -65,6 +65,7 @@ class AlarmRingService : Service() {
     private var audioFocusRequest: AudioFocusRequest? = null
     private var vibrator: Vibrator? = null
     private var wakeLock: PowerManager.WakeLock? = null
+    private var screenWakeLock: PowerManager.WakeLock? = null
     private var autoStopJob: Job? = null
     private var audioStartJob: Job? = null
 
@@ -287,6 +288,20 @@ class AlarmRingService : Service() {
             acquire(AUTO_STOP_TIMEOUT_MS + WAKE_LOCK_BUFFER_MS)
         }
         wakeLock = lock
+
+        if (!powerManager.isInteractive) {
+            @Suppress("DEPRECATION")
+            val displayLock = powerManager.newWakeLock(
+                PowerManager.SCREEN_BRIGHT_WAKE_LOCK or
+                    PowerManager.ACQUIRE_CAUSES_WAKEUP or
+                    PowerManager.ON_AFTER_RELEASE,
+                "$packageName:PrayerAlarmScreenWakeLock",
+            ).apply {
+                setReferenceCounted(false)
+                acquire(SCREEN_WAKE_LOCK_TIMEOUT_MS)
+            }
+            screenWakeLock = displayLock
+        }
     }
 
     private fun scheduleAutoStop() {
@@ -357,6 +372,18 @@ class AlarmRingService : Service() {
         } finally {
             wakeLock = null
         }
+
+        try {
+            screenWakeLock?.let { lock ->
+                if (lock.isHeld) {
+                    lock.release()
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Error releasing screen WakeLock", e)
+        } finally {
+            screenWakeLock = null
+        }
     }
 
     override fun onDestroy() {
@@ -373,6 +400,7 @@ class AlarmRingService : Service() {
         private const val TAG = "AlarmRingService"
         private const val AUTO_STOP_TIMEOUT_MS = 5L * 60L * 1000L
         private const val WAKE_LOCK_BUFFER_MS = 30_000L
+        private const val SCREEN_WAKE_LOCK_TIMEOUT_MS = 10_000L
         private const val FULLSCREEN_REQUEST_CODE = 9101
         private const val DISMISS_REQUEST_CODE = 9102
 
